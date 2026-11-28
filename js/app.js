@@ -705,11 +705,13 @@ function viewSubs() {
   wrap.append(listBox);
 
   function renderList(animate = false) {
-    const q = ui.q.trim().toLowerCase();
+    // Search ignores case and ё/е, and also finds a subscription by its price ("399").
+    const norm = (v) => String(v ?? '').toLowerCase().replace(/ё/g, 'е');
+    const q = norm(ui.q.trim());
     let items = state.subs.filter((x) =>
       (ui.status === 'all' || x.status === ui.status) &&
       (ui.cat === 'all' || x.category === ui.cat) &&
-      (!q || [x.name, x.notes, x.method, t.categories[x.category]].join(' ').toLowerCase().includes(q)));
+      (!q || norm([x.name, x.notes, x.method, x.url, t.categories[x.category], x.price, String(x.price).replace('.', ',')].join(' ')).includes(q)));
     const nextOf = (x) => C.nextPayment(x, td);
     items = items.map((x) => ({ x, next: nextOf(x), m: C.monthlyCost(x, base, rates) }));
     if (ui.sort === 'next') items.sort((a, b) => (a.x.status !== 'active') - (b.x.status !== 'active') || a.next.localeCompare(b.next));
