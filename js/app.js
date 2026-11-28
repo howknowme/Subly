@@ -230,19 +230,35 @@ function scheduleNative() {
     for (const e of C.upcoming(state.subs, td, 120)) {
       const sub = subById(e.id);
       if (e.kind === 'trial') {
-        items.push({ key: `${sub.id}:${e.date}:trial`, at: at(e.date, 1), title: t.trialEnds, body: t.alertTrial(sub.name, fmtDate(e.date)) });
+        items.push({ key: `${sub.id}:${e.date}:trial`, at: at(e.date, 1), title: t.trialEnds, body: t.alertTrial(sub.name, fmtDate(e.date)), name: sub.name, value: 0 });
         continue;
       }
       const amount = money(C.share(sub), sub.currency);
+      const value = C.convert(C.share(sub), sub.currency, state.prefs.base, state.prefs.rates);
       const days = state.prefs.remindDays;
       items.push({ key: `${sub.id}:${e.date}:pay`, at: at(e.date, days), title: t.notifTitle,
-        body: `${t.alertPay(sub.name, days === 0 ? t.today : fmtDate(e.date))} · ${amount}` });
+        body: `${t.alertPay(sub.name, days === 0 ? t.today : fmtDate(e.date))} · ${amount}`, name: sub.name, value });
       if (sub.manual && days > 0) {
-        items.push({ key: `${sub.id}:${e.date}:due`, at: at(e.date, 0), title: t.notifTitle, body: `${t.manual.due(sub.name)} · ${amount}` });
+        items.push({ key: `${sub.id}:${e.date}:due`, at: at(e.date, 0), title: t.notifTitle, body: `${t.manual.due(sub.name)} · ${amount}`, name: sub.name, value });
       }
     }
-    items.sort((a, b) => a.at - b.at);
-    N.syncReminders(items, t.prefs.channelName);
+    // Several reminders at the same moment become one notification with a summary,
+    // so a busy day doesn't bury the shade under one card per subscription.
+    const groups = new Map();
+    for (const it of items) {
+      const k = it.at.getTime();
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(it);
+    }
+    const merged = [...groups.values()].map((g) => {
+      if (g.length === 1) return g[0];
+      const names = [...new Set(g.map((x) => x.name))];
+      const total = g.reduce((sum, x) => sum + x.value, 0);
+      return { key: `day:${g[0].at.getTime()}:${g.map((x) => x.key).join('|')}`, at: g[0].at,
+        title: t.notifGroupTitle(g.length), body: t.notifGroupBody(names, total > 0 ? money(total, state.prefs.base) : '') };
+    });
+    merged.sort((a, b) => a.at - b.at);
+    N.syncReminders(merged, t.prefs.channelName);
   }, 400);
 }
 

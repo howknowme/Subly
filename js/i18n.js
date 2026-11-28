@@ -216,6 +216,8 @@ export const STRINGS = {
     demoClear: 'Очистить и начать',
     demoKeep: 'Оставить',
     notifTitle: 'Скоро списание',
+    notifGroupTitle: (n) => `Напоминаний о подписках: ${n}`,
+    notifGroupBody: (names, total) => `${names.length > 4 ? names.slice(0, 4).join(', ') + ` и ещё ${names.length - 4}` : names.join(', ')}${total ? `. Всего ${total}` : ''}. Подробности в приложении.`,
   },
   en: {
     appName: 'Subly',
@@ -397,6 +399,8 @@ export const STRINGS = {
     demoClear: 'Clear and start',
     demoKeep: 'Keep',
     notifTitle: 'Charge coming up',
+    notifGroupTitle: (n) => `${n} subscription reminders`,
+    notifGroupBody: (names, total) => `${names.length > 4 ? names.slice(0, 4).join(', ') + ` and ${names.length - 4} more` : names.join(', ')}${total ? `. Total ${total}` : ''}. Open the app for details.`,
   },
 };
 
