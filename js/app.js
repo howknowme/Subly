@@ -44,7 +44,7 @@ function defaultPrefs() {
   const lang = langs.some((l) => l.startsWith('ru') || l.startsWith('uk') || l.startsWith('be') || l.startsWith('kk')) || !langs[0]?.startsWith('en') ? 'ru' : 'en';
   return {
     base: lang === 'ru' ? 'RUB' : 'USD', lang, theme: 'auto', weekStart: 1, remindDays: 1,
-    rates: { ...DEFAULT_RATES }, ratesDate: '', notified: {}, budget: 0, remindHour: 10,
+    rates: { ...DEFAULT_RATES }, ratesDate: '', notified: {}, budget: 0, remindHour: 10, remindTime: '10:00',
   };
 }
 
@@ -216,6 +216,12 @@ function commit({ keepDemo = false } = {}) {
   scheduleNative();
 }
 
+// Reminder time as "HH:MM". Older saves only have a whole hour (remindHour).
+function remindTimeOf(p) {
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(p.remindTime || '') && !(p.remindTime === '10:00' && p.remindHour != null && p.remindHour !== 10)) return p.remindTime;
+  return `${String(Number(p.remindHour ?? 10)).padStart(2, '0')}:00`;
+}
+
 // Android: hand upcoming reminders to the system so they fire with the app closed.
 let nativeTimer;
 function scheduleNative() {
@@ -224,8 +230,8 @@ function scheduleNative() {
   nativeTimer = setTimeout(() => {
     const t = T();
     const td = today();
-    const hour = Number(state.prefs.remindHour ?? 10);
-    const at = (iso, daysBefore) => { const d = C.parseDate(iso); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - daysBefore, hour, 0, 0); };
+    const [hour, minute] = remindTimeOf(state.prefs).split(':').map(Number);
+    const at = (iso, daysBefore) => { const d = C.parseDate(iso); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - daysBefore, hour, minute, 0); };
     const items = [];
     for (const e of C.upcoming(state.subs, td, 120)) {
       const sub = subById(e.id);
@@ -885,7 +891,12 @@ function viewPrefs() {
   const reminders = h('section', { class: 'card' }, h('h2', null, tp.reminders),
     h('div', { class: 'form-grid' },
       field(tp.remindDays, select('pref-remind', p.remindDays, [0, 1, 2, 3, 5, 7].map((n) => [n, tp.remindDaysOpt(n)]), (v) => { p.remindDays = Number(v); commit({ keepDemo: true }); })),
-      native ? field(tp.remindHour, select('pref-hour', p.remindHour ?? 10, Array.from({ length: 16 }, (_, i) => i + 7).map((hr) => [hr, `${String(hr).padStart(2, '0')}:00`]), (v) => { p.remindHour = Number(v); commit({ keepDemo: true }); })) : null),
+      native ? field(tp.remindHour, h('input', { id: 'pref-time', type: 'time', step: 60, class: 'input', value: remindTimeOf(p), required: true,
+        onchange: (e) => {
+          const v = e.target.value;
+          if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) { e.target.value = remindTimeOf(p); return; }
+          p.remindTime = v; p.remindHour = Number(v.slice(0, 2)); commit({ keepDemo: true });
+        } }), tp.remindTimeHint) : null),
     h('div', { class: 'sub-block' }, h('h3', null, native ? tp.notifyNativeTitle : tp.notify), h('p', { class: 'hint' }, native ? tp.notifyNativeHint : tp.notifyHint), notifBox),
     h('div', { class: 'sub-block' }, h('h3', null, tp.ics), h('p', { class: 'hint' }, native ? tp.icsNativeHint : tp.icsHint),
       h('div', { class: 'row-wrap' },
