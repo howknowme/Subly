@@ -1110,6 +1110,8 @@ function openForm(sub, preset) {
     if (tp && isNew && !el.price.value) applyTemplate(tp);
   });
 
+  // Price in another currency: show right away what one charge is in the main currency.
+  const convHint = h('p', { class: 'hint conv-hint', 'aria-live': 'polite', hidden: true });
   const price = input('price', { type: 'number', inputmode: 'decimal', step: '0.01', min: '0', placeholder: '0', class: 'input input-num num', required: true });
   const currency = (el.currency = h('select', { id: 'f-currency', class: 'input input-select' }, currencies.map((c) => h('option', { value: c, selected: c === draft.currency }, c))));
   const every = input('every', { type: 'number', min: '1', max: '365', step: '1', inputmode: 'numeric', class: 'input input-num num' });
@@ -1171,6 +1173,9 @@ function openForm(sub, preset) {
 
   function preview() {
     const d = readDraft();
+    const { base: b, rates: r } = state.prefs;
+    convHint.hidden = !(d.currency !== b && d.price > 0);
+    if (!convHint.hidden) convHint.textContent = tf.convHint(money(C.convert(d.price, d.currency, b, r)));
     const ok = d.start && d.price >= 0;
     if (!ok) { previewBox.replaceChildren(); return; }
     const { base, rates } = state.prefs;
@@ -1238,6 +1243,7 @@ function openForm(sub, preset) {
       h('div', { class: 'form-grid g-price' },
         fieldWrap('price', tf.price, price),
         fieldWrap('currency', tf.currency, currency)),
+      convHint,
       h('div', { class: 'form-grid g-price' },
         fieldWrap('every', tf.every, every),
         fieldWrap('unit', tf.unit, unit)),
