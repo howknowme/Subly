@@ -626,3 +626,7 @@ html, body { overflow-x: clip; }
 .rates-source { margin: 10px 0 14px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--ink); }
 .conv-hint { margin: -6px 0 4px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Reminder time typed by hand: HH : MM */
+.time-row { display: flex; align-items: center; gap: 8px; }
+.time-box { width: 4.2rem; text-align: center; font-size: 1.6rem; font-weight: 700; padding-block: 10px; letter-spacing: .02em; }
+.time-colon { font-size: 1.6rem; font-weight: 700; color: var(--muted); }

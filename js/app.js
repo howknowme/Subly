@@ -222,6 +222,43 @@ function remindTimeOf(p) {
   return `${String(Number(p.remindHour ?? 10)).padStart(2, '0')}:00`;
 }
 
+// Reminder time typed by hand: hours and minutes as two number boxes, so any minute
+// works and no clock dial or long list opens on the phone.
+function timeField(p, tp) {
+  const [hh, mm] = remindTimeOf(p).split(':');
+  const box = (id, value, max, label) => h('input', {
+    id, class: 'input time-box num', type: 'text', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 2,
+    autocomplete: 'off', value, 'aria-label': label, 'data-max': max,
+    onfocus: (e) => e.target.select(),
+  });
+  const hours = box('pref-time', hh, 23, tp.hoursLabel);
+  const minutes = box('pref-min', mm, 59, tp.minutesLabel);
+  const save = () => {
+    const H = Number(hours.value.replace(/\D/g, '')), M = Number(minutes.value.replace(/\D/g, ''));
+    if (!hours.value.trim() || !(H >= 0 && H <= 23) || !(M >= 0 && M <= 59)) {
+      [hours.value, minutes.value] = remindTimeOf(p).split(':');
+      toast(tp.timeInvalid);
+      return;
+    }
+    const v = `${String(H).padStart(2, '0')}:${String(M).padStart(2, '0')}`;
+    hours.value = v.slice(0, 2); minutes.value = v.slice(3);
+    if (v === remindTimeOf(p)) return;
+    // Save without re-rendering the page, so typing moves on to the minutes box undisturbed.
+    p.remindTime = v; p.remindHour = H; persist(); scheduleNative();
+    toast(tp.timeSaved(v));
+  };
+  // Two digits in the hours box: jump to minutes.
+  hours.addEventListener('input', () => { if (hours.value.replace(/\D/g, '').length === 2) minutes.focus(); });
+  for (const el of [hours, minutes]) {
+    el.addEventListener('change', save);
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
+  }
+  return h('div', { class: 'field' },
+    h('label', { class: 'label', for: 'pref-time' }, tp.remindHour),
+    h('div', { class: 'time-row' }, hours, h('span', { class: 'time-colon', 'aria-hidden': 'true' }, ':'), minutes),
+    h('p', { class: 'hint' }, tp.remindTimeHint));
+}
+
 // Android: hand upcoming reminders to the system so they fire with the app closed.
 let nativeTimer;
 function scheduleNative() {
@@ -891,12 +928,7 @@ function viewPrefs() {
   const reminders = h('section', { class: 'card' }, h('h2', null, tp.reminders),
     h('div', { class: 'form-grid' },
       field(tp.remindDays, select('pref-remind', p.remindDays, [0, 1, 2, 3, 5, 7].map((n) => [n, tp.remindDaysOpt(n)]), (v) => { p.remindDays = Number(v); commit({ keepDemo: true }); })),
-      native ? field(tp.remindHour, h('input', { id: 'pref-time', type: 'time', step: 60, class: 'input', value: remindTimeOf(p), required: true,
-        onchange: (e) => {
-          const v = e.target.value;
-          if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) { e.target.value = remindTimeOf(p); return; }
-          p.remindTime = v; p.remindHour = Number(v.slice(0, 2)); commit({ keepDemo: true });
-        } }), tp.remindTimeHint) : null),
+      native ? timeField(p, tp) : null),
     h('div', { class: 'sub-block' }, h('h3', null, native ? tp.notifyNativeTitle : tp.notify), h('p', { class: 'hint' }, native ? tp.notifyNativeHint : tp.notifyHint), notifBox),
     h('div', { class: 'sub-block' }, h('h3', null, tp.ics), h('p', { class: 'hint' }, native ? tp.icsNativeHint : tp.icsHint),
       h('div', { class: 'row-wrap' },
