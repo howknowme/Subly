@@ -889,10 +889,11 @@ function viewPrefs() {
   });
   const newCur = h('input', { id: 'new-cur', class: 'input', placeholder: tp.addCurrencyPh, maxlength: 3, autocomplete: 'off', style: { textTransform: 'uppercase', maxWidth: '12rem' } });
   const rates = h('section', { class: 'card' }, h('h2', null, tp.rates), h('p', { class: 'hint' }, tp.ratesHint(p.base)),
-    h('div', { class: 'rates' }, rateRows),
     h('div', { class: 'row-wrap' },
       h('button', { type: 'button', class: 'btn', onclick: (e) => updateRates(e.currentTarget) }, icon('down'), tp.ratesUpdate),
       h('span', { class: 'hint' }, p.ratesDate ? tp.ratesUpdated(fmtDate(p.ratesDate, { year: true })) : tp.ratesManual)),
+    h('p', { class: 'hint rates-source' }, tp.ratesSource),
+    h('div', { class: 'rates' }, rateRows),
     h('form', { class: 'row-wrap', onsubmit: (e) => {
       e.preventDefault();
       const code = newCur.value.trim().toUpperCase();
