@@ -77,6 +77,7 @@ export const STRINGS = {
       templateHint: 'Цены примерные — проверьте и поправьте под свой тариф.',
       name: 'Название',
       namePh: 'Например, Кинопоиск',
+      suggestions: 'Подсказки',
       price: 'Стоимость',
       currency: 'Валюта',
       every: 'Списывается каждые',
@@ -282,7 +283,7 @@ export const STRINGS = {
     form: {
       template: 'Quick pick',
       templateHint: 'Prices are approximate — check and adjust to your plan.',
-      name: 'Name', namePh: 'e.g. Netflix',
+      name: 'Name', namePh: 'e.g. Netflix', suggestions: 'Suggestions',
       price: 'Price', currency: 'Currency',
       every: 'Charged every', unit: 'Period',
       start: 'Charge date',

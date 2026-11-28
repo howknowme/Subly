@@ -1067,8 +1067,27 @@ function openForm(sub, preset) {
     hint ? h('p', { class: 'hint' }, hint) : null,
     h('p', { class: 'err', id: 'err-' + key, hidden: true }));
 
-  const nameInput = input('name', { placeholder: tf.namePh, autocomplete: 'off', required: true, maxlength: 80, list: 'tpl-list' });
-  const datalist = h('datalist', { id: 'tpl-list' }, TEMPLATES.map((tp) => h('option', { value: tp.name })));
+  // Name suggestions: a single row of small chips under the field instead of the system
+  // dropdown, which covered half the screen on phones. Only matches for what was typed.
+  const nameInput = input('name', { placeholder: tf.namePh, autocomplete: 'off', required: true, maxlength: 80, 'aria-describedby': 'name-sugg', enterkeyhint: 'next' });
+  const datalist = h('div', { class: 'name-sugg', id: 'name-sugg', role: 'group', 'aria-label': tf.suggestions, hidden: true });
+  const showSuggestions = () => {
+    const q = nameInput.value.trim().toLowerCase();
+    const exact = TEMPLATES.some((x) => x.name.toLowerCase() === q);
+    const hits = !isNew || !q || exact ? [] : TEMPLATES
+      .filter((x) => x.name.toLowerCase().includes(q))
+      .sort((a, b) => a.name.toLowerCase().indexOf(q) - b.name.toLowerCase().indexOf(q))
+      .slice(0, 6);
+    datalist.replaceChildren(...hits.map((tp) => h('button', {
+      type: 'button', class: 'sugg-chip',
+      onpointerdown: (e) => e.preventDefault(), // keep the keyboard open until the tap lands
+      onclick: () => { applyTemplate(tp); datalist.hidden = true; },
+    }, tp.name)));
+    datalist.hidden = !hits.length;
+  };
+  nameInput.addEventListener('input', showSuggestions);
+  nameInput.addEventListener('focus', showSuggestions);
+  nameInput.addEventListener('blur', () => setTimeout(() => { datalist.hidden = true; }, 150));
   nameInput.addEventListener('change', () => {
     const tp = TEMPLATES.find((x) => x.name.toLowerCase() === nameInput.value.trim().toLowerCase());
     if (tp && isNew && !el.price.value) applyTemplate(tp);
@@ -1176,6 +1195,7 @@ function openForm(sub, preset) {
     if (![...el.currency.options].some((o) => o.value === tp.currency)) el.currency.append(h('option', { value: tp.currency }, tp.currency));
     el.currency.value = tp.currency;
     el.category.value = tp.category;
+    for (const b of category.querySelectorAll('.cat-tile')) b.setAttribute('aria-checked', String(b.querySelector('span')?.textContent === T().categories[tp.category]));
     el.unit.value = tp.unit || 'month';
     el.every.value = 1;
     if (tp.url && !el.url.value) el.url.value = tp.url;
@@ -1197,7 +1217,7 @@ function openForm(sub, preset) {
     h('div', { class: 'sheet-body' },
       previewBox,
       chips,
-      fieldWrap('name', tf.name, nameInput), datalist,
+      fieldWrap('name', tf.name, h('div', { class: 'name-wrap' }, nameInput, datalist)),
       h('div', { class: 'form-grid g-price' },
         fieldWrap('price', tf.price, price),
         fieldWrap('currency', tf.currency, currency)),
