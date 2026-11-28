@@ -952,7 +952,29 @@ function viewPrefs() {
       h('a', { class: 'btn', href: 'https://github.com/howknowme/subly/releases/latest/download/subly.apk', target: '_blank', rel: 'noopener' }, icon('down'), tp.android),
       h('span', { class: 'hint' }, tp.androidHint)));
 
-  return h('div', { class: 'stack prefs' }, general, reminders, rates, data, about);
+  // Bug report: opens a pre-filled GitHub issue. No token lives in the app; the person
+  // checks the text and submits it from their own GitHub account.
+  const bugText = h('textarea', { id: 'bug-text', class: 'input', rows: 3, maxlength: 3000, placeholder: tp.bugPh });
+  const bug = h('section', { class: 'card' }, h('h2', null, tp.bugTitle),
+    h('p', { class: 'hint' }, tp.bugHint),
+    h('label', { class: 'visually-hidden', for: 'bug-text' }, tp.bugTitle), bugText,
+    h('div', { class: 'row-wrap' }, h('button', { type: 'button', class: 'btn btn-primary', onclick: () => reportBug(bugText) }, tp.bugSend)));
+  const thanks = h('section', { class: 'card' }, h('h2', null, tp.thanksTitle), h('p', null, tp.thanksText));
+
+  return h('div', { class: 'stack prefs' }, general, reminders, rates, data, bug, about, thanks);
+}
+
+async function reportBug(field) {
+  const tp = T().prefs;
+  const text = field.value.trim();
+  if (!text) { toast(tp.bugEmpty); field.focus(); return; }
+  const version = (await N.appVersion()) || 'web';
+  const platform = N.isNative() ? 'Android' : 'browser';
+  const firstLine = text.split('\n')[0].slice(0, 80);
+  const body = `${text}\n\n---\n${tp.bugVersion}: ${version} (${platform})\n${tp.bugDevice}: ${navigator.userAgent}\nLang: ${state.prefs.lang}`;
+  const url = `https://github.com/howknowme/Subly/issues/new?labels=${encodeURIComponent('bug')}&title=${encodeURIComponent(firstLine)}&body=${encodeURIComponent(body)}`;
+  const a = h('a', { href: url, target: '_blank', rel: 'noopener' });
+  document.body.append(a); a.click(); a.remove();
 }
 
 async function updateRates(btn) {

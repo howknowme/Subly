@@ -101,3 +101,8 @@ export async function setStatusBar(_bgColor, darkBackground) {
   if (!bars) return;
   try { await bars.setStyle({ style: darkBackground ? 'DARK' : 'LIGHT' }); } catch { /* not critical */ }
 }
+
+/** Installed app version (e.g. "1.2.14"), or '' in the browser. */
+export async function appVersion() {
+  try { return (await plugin('App')?.getInfo?.())?.version || ''; } catch { return ''; }
+}
