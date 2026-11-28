@@ -249,6 +249,16 @@
   .quotes cite { display: block; margin-top: 16px; color: var(--text-2); font-style: normal; font-size: 17px; }
 
   /* ===================================================================
+     Thanks: the people who tested the app
+     =================================================================== */
+  .thanks { text-align: center; }
+  .thanks .sub { margin-top: 16px; }
+  .testers { list-style: none; margin: 56px auto 0; padding: 0; display: grid; gap: 40px; max-width: 34em; }
+  .tester b { display: block; font-size: clamp(28px, 3.6vw, 40px); font-weight: 600; letter-spacing: -.03em; line-height: 1.1; }
+  .tester span { display: block; margin-top: 12px; color: var(--text-2); }
+  .thanks .join { margin-top: 48px; color: var(--text-2); font-size: 14px; }
+
+  /* ===================================================================
      i) Final call to action
      =================================================================== */
   .final { background: #000; color: #f5f5f7; text-align: center; padding-block: calc(var(--space) * 1.2); }
@@ -470,6 +480,21 @@
     </div>
   </section>
   -->
+
+  <!-- ============ Thanks to testers ============ -->
+  <section class="section alt thanks" id="testers" aria-labelledby="testers-title">
+    <div class="wrap">
+      <h2 class="h-section" id="testers-title" data-reveal>Спасибо тестировщикам.</h2>
+      <p class="sub" data-reveal>Subly становится лучше благодаря тем, кто проверяет его на своём телефоне.</p>
+      <ul class="testers">
+        <li class="tester" data-reveal>
+          <b>Павел</b>
+          <span>Нашёл сломанные ссылки, предложил компактные подсказки названий, одно уведомление вместо пачки и пояснение, откуда берутся курсы валют.</span>
+        </li>
+      </ul>
+      <p class="join" data-reveal>Хотите помочь? <a href="https://github.com/howknowme/Subly/issues">Напишите, что улучшить</a>.</p>
+    </div>
+  </section>
 
   <!-- ============ i) Final call to action ============ -->
   <section class="final" aria-labelledby="final-title">
