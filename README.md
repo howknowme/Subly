@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://howknowme.github.io/subly/"><b>Открыть в браузере</b></a>
+  <a href="https://howknowme.github.io/Subly/"><b>Открыть в браузере</b></a>
   &nbsp;·&nbsp;
   <a href="https://github.com/howknowme/subly/releases/latest/download/subly.apk"><b>Скачать для Android (APK)</b></a>
 </p>
@@ -88,7 +88,7 @@ Subly показывает **реальную сумму**, предупрежд
 
 ### iPhone и любой браузер
 
-Откройте [howknowme.github.io/subly](https://howknowme.github.io/subly/):
+Откройте [howknowme.github.io/Subly](https://howknowme.github.io/Subly/):
 - **iPhone (Safari):** «Поделиться» → «На экран „Домой“».
 - **Android (Chrome):** меню ⋮ → «Установить приложение».
 
@@ -135,7 +135,7 @@ APK подписывается ключом `android/app/subly-sideload.keystore
 
 ## Политика конфиденциальности
 
-[howknowme.github.io/subly/privacy.html](https://howknowme.github.io/subly/privacy.html)
+[howknowme.github.io/Subly/privacy.html](https://howknowme.github.io/Subly/privacy.html)
 
 ## Лицензия
 

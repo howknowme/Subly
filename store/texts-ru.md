@@ -56,8 +56,8 @@ Subly бесплатный и с открытым исходным кодом: g
 Бесплатно, без встроенных покупок и рекламы
 
 ## Ссылки
-- Политика конфиденциальности: https://howknowme.github.io/subly/privacy.html
-- Сайт: https://howknowme.github.io/subly/
+- Политика конфиденциальности: https://howknowme.github.io/Subly/privacy.html
+- Сайт: https://howknowme.github.io/Subly/
 - Исходный код: https://github.com/howknowme/subly
 
 ## Ключевые слова (если магазин просит)

@@ -18,7 +18,7 @@
     "type": "git",
     "url": "https://github.com/howknowme/subly"
   },
-  "homepage": "https://howknowme.github.io/subly/",
+  "homepage": "https://howknowme.github.io/Subly/",
   "dependencies": {
     "@capacitor/android": "8.6.0",
     "@capacitor/app": "8.1.2",
