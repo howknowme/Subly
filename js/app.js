@@ -1354,6 +1354,14 @@ function openForm(sub, preset) {
     showErr('price', pOk ? '' : tf.errPrice); if (!pOk) bad = bad || 'price';
     showErr('start', d.start ? '' : tf.errStart); if (!d.start) bad = bad || 'start';
     if (bad) { el[bad].focus(); return; }
+    // A charge more often than weekly is almost always a slip (picked "days" instead of
+    // "months"). Ask once before saving, unless it was already saved that way.
+    const often = d.unit === 'day' && Number(d.every) < 7 && d.status === 'active';
+    const wasOften = sub && sub.unit === 'day' && Number(sub.every) < 7;
+    if (often && !wasOften && d.price > 0) {
+      const perMonth = money(C.monthlyCost(d, state.prefs.base, state.prefs.rates));
+      if (!confirm(tf.oftenConfirm(Number(d.every), perMonth))) { el.unit.focus(); return; }
+    }
     if (d.url && !/^https?:\/\//i.test(d.url)) d.url = 'https://' + d.url;
     const withEnd = sub ? C.withStatus({ ...d, status: sub.status, endedAt: sub.endedAt }, d.status, today()) : d;
     const clean = C.sanitizeSub(withEnd, uid);
