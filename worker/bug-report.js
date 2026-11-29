@@ -1,9 +1,6 @@
-// Subly bug reports: a Cloudflare Worker that turns a report sent from the app into a
-// GitHub issue. The GitHub token lives only here, as the secret GITHUB_TOKEN, never in
-// the app. Deploy: Cloudflare dashboard > Workers & Pages > Create > paste this file,
-// then Settings > Variables and Secrets > add GITHUB_TOKEN (type Secret).
-
-const REPO = 'howknowme/Subly';
+// Subly bug reports: a Cloudflare Worker that forwards a report from the web app to the
+// developer's Telegram. The bot token lives only here, as the secrets TG_TOKEN and
+// TG_CHAT, never in the site's code.
 const ALLOWED_ORIGINS = ['https://howknowme.github.io', 'https://localhost', 'capacitor://localhost', 'http://localhost'];
 const MAX_TEXT = 3000;
 const MIN_GAP_MS = 60_000; // one report per minute per address (per Worker instance)
@@ -32,7 +29,7 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
     if (request.method !== 'POST') return json(405, { ok: false, error: 'POST only' }, origin);
     if (!ALLOWED_ORIGINS.includes(origin)) return json(403, { ok: false, error: 'origin' }, origin);
-    if (!env.GITHUB_TOKEN) return json(500, { ok: false, error: 'not configured' }, origin);
+    if (!env.TG_TOKEN || !env.TG_CHAT) return json(500, { ok: false, error: 'not configured' }, origin);
 
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
     const now = Date.now();
@@ -45,31 +42,22 @@ export default {
     if (text.length < 5) return json(400, { ok: false, error: 'too short' }, origin);
     recent.set(ip, now);
 
-    const title = clean(text.split('\n')[0], 80) || 'Bug report';
-    const body = [
+    const msg = [
+      '🐞 Subly (веб)',
+      '',
       text,
       '',
-      '---',
-      `Version: ${clean(data.version, 40) || '?'} (${clean(data.platform, 20) || '?'})`,
-      `Device: ${clean(data.device, 300) || '?'}`,
-      `Language: ${clean(data.lang, 10) || '?'}`,
-      '',
-      '_Sent from the app_',
-    ].join('\n');
+      `— ${clean(data.version, 40) || '?'} (${clean(data.platform, 20) || '?'}), ${clean(data.lang, 10) || '?'}`,
+      clean(data.device, 300),
+    ].join('\n').slice(0, 4000);
 
-    const res = await fetch(`https://api.github.com/repos/${REPO}/issues`, {
+    const res = await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/sendMessage`, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-        Accept: 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
-        'User-Agent': 'subly-bug-report-worker',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ title, body, labels: ['bug', 'from-app'] }),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: env.TG_CHAT, text: msg, disable_web_page_preview: true }),
     });
-    if (!res.ok) return json(502, { ok: false, error: `github ${res.status}` }, origin);
-    const issue = await res.json();
-    return json(200, { ok: true, number: issue.number }, origin);
+    const j = await res.json().catch(() => ({}));
+    if (!j.ok) return json(502, { ok: false, error: 'telegram' }, origin);
+    return json(200, { ok: true }, origin);
   },
 };
