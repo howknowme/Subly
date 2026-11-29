@@ -1010,11 +1010,14 @@ function viewPrefs() {
 // Where bug reports go. js/bug-config.js (not in git, only in local APK builds) can set
 //   export default { tgToken: '<bot token>', tgChat: '<chat id>' }  -> a Telegram message, or
 //   export default { endpoint: 'https://…workers.dev' }               -> the Cloudflare Worker.
-// Without it (the public web version), the button opens a pre-filled GitHub page.
+// Without a local config (the website), reports go through the Cloudflare Worker, which
+// holds the bot token and forwards to Telegram. The address is not a secret.
+const BUG_WORKER = 'https://subly-bugs.subly-app.workers.dev/';
 let bugConfig;
 async function loadBugConfig() {
   if (bugConfig !== undefined) return bugConfig;
   try { bugConfig = (await import('./bug-config.js')).default || null; } catch { bugConfig = null; }
+  if (!bugConfig) bugConfig = { endpoint: BUG_WORKER };
   return bugConfig;
 }
 
