@@ -1001,23 +1001,54 @@ function viewPrefs() {
   const bug = h('section', { class: 'card' }, h('h2', null, tp.bugTitle),
     h('p', { class: 'hint' }, tp.bugHint),
     h('label', { class: 'visually-hidden', for: 'bug-text' }, tp.bugTitle), bugText,
-    h('div', { class: 'row-wrap' }, h('button', { type: 'button', class: 'btn btn-primary', onclick: () => reportBug(bugText) }, tp.bugSend)));
+    h('div', { class: 'row-wrap' }, h('button', { type: 'button', class: 'btn btn-primary', onclick: (e) => reportBug(bugText, e.currentTarget) }, tp.bugSend)));
   const thanks = h('section', { class: 'card' }, h('h2', null, tp.thanksTitle), h('p', null, tp.thanksText));
 
   return h('div', { class: 'stack prefs' }, general, reminders, rates, data, bug, about, thanks);
 }
 
-async function reportBug(field) {
-  const tp = T().prefs;
-  const text = field.value.trim();
-  if (!text) { toast(tp.bugEmpty); field.focus(); return; }
-  const version = (await N.appVersion()) || 'web';
-  const platform = N.isNative() ? 'Android' : 'browser';
+// Where bug reports go: a small Cloudflare Worker (worker/bug-report.js) that holds the
+// GitHub token and creates the issue. Empty: fall back to opening a pre-filled GitHub page.
+const BUG_ENDPOINT = '';
+
+function bugIssueUrl(text, info) {
   const firstLine = text.split('\n')[0].slice(0, 80);
-  const body = `${text}\n\n---\n${tp.bugVersion}: ${version} (${platform})\n${tp.bugDevice}: ${navigator.userAgent}\nLang: ${state.prefs.lang}`;
-  const url = `https://github.com/howknowme/Subly/issues/new?labels=${encodeURIComponent('bug')}&title=${encodeURIComponent(firstLine)}&body=${encodeURIComponent(body)}`;
+  const body = `${text}\n\n---\nVersion: ${info.version} (${info.platform})\nDevice: ${info.device}\nLang: ${info.lang}`;
+  return `https://github.com/howknowme/Subly/issues/new?labels=bug&title=${encodeURIComponent(firstLine)}&body=${encodeURIComponent(body)}`;
+}
+
+function openUrl(url) {
   const a = h('a', { href: url, target: '_blank', rel: 'noopener' });
   document.body.append(a); a.click(); a.remove();
+}
+
+async function reportBug(field, btn) {
+  const tp = T().prefs;
+  const text = field.value.trim();
+  if (text.length < 5) { toast(tp.bugEmpty); field.focus(); return; }
+  const info = {
+    version: (await N.appVersion()) || 'web',
+    platform: N.isNative() ? 'Android' : 'browser',
+    device: navigator.userAgent,
+    lang: state.prefs.lang,
+  };
+  if (!BUG_ENDPOINT) { openUrl(bugIssueUrl(text, info)); return; }
+  btn.disabled = true;
+  btn.textContent = tp.bugSending;
+  try {
+    const res = await fetch(BUG_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, ...info }) });
+    if (res.status === 429) { toast(tp.bugTooOften); return; }
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.ok) throw new Error(j.error || String(res.status));
+    field.value = '';
+    toast(tp.bugSent);
+  } catch {
+    // Offline or the service is down: offer the GitHub page instead of losing the text.
+    toast(tp.bugFailed, { label: tp.bugOpenGithub, fn: () => openUrl(bugIssueUrl(text, info)) });
+  } finally {
+    btn.disabled = false;
+    btn.textContent = tp.bugSend;
+  }
 }
 
 async function updateRates(btn) {
