@@ -1498,7 +1498,18 @@ async function install() {
 }
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:' && !window.__SUBLY_NO_SW__ && !N.isNative()) {
-  navigator.serviceWorker.register('sw.js').catch(() => { /* offline mode unavailable */ });
+  // When a newer version of the site takes over, reload once so the new code runs now,
+  // not on the next visit. (No reload on the very first install.)
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloaded) return;
+    reloaded = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+    .then((reg) => { reg.update().catch(() => {}); })
+    .catch(() => { /* offline mode unavailable */ });
 }
 
 // ---------- global events ----------
