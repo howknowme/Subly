@@ -34,17 +34,17 @@ npm start
 
 ## Instalare
 
-**Windows:** rulați `Catedra-Setup-1.0.0.exe` → Înainte → Instalează. Nu sunt necesare drepturi de administrator. Se creează scurtături pe Desktop și în meniul Start. Datele se păstrează în `%APPDATA%\Catedra` și nu se șterg la dezinstalare.
+**Windows:** rulați `Catedra-Setup-1.1.0.exe` → Înainte → Instalează. Nu sunt necesare drepturi de administrator. Se creează scurtături pe Desktop și în meniul Start. Datele se păstrează în `%APPDATA%\Catedra` și nu se șterg la dezinstalare.
 
 > Programul nu este semnat digital, așa că Windows SmartScreen poate afișa „Windows a protejat computerul”. Apăsați „Mai multe informații” → „Rulează oricum”.
 
 **Linux (Ubuntu, Debian, Mint):**
 ```bash
-sudo apt install ./catedra_1.0.0_amd64.deb
+sudo apt install ./catedra_1.1.0_amd64.deb
 ```
 Aplicația apare în meniu la „Educație”. Datele se păstrează în `~/.config/Catedra`.
 
-**Android:** copiați `Catedra-1.0.0.apk` pe telefon și deschideți-l. Telefonul va cere permisiunea „Instalează aplicații necunoscute” pentru aplicația din care deschideți fișierul – permiteți-o.
+**Android:** copiați `Catedra-1.1.0.apk` pe telefon și deschideți-l. Telefonul va cere permisiunea „Instalează aplicații necunoscute” pentru aplicația din care deschideți fișierul – permiteți-o.
 
 ## Sincronizare automată prin Wi‑Fi
 1. Pe calculator: **Sincronizare Wi‑Fi → Pornește sincronizarea**. Apar adresa calculatorului și un cod de 16 caractere.
@@ -56,8 +56,8 @@ Detalii tehnice: calculatorul ascultă pe portul TCP 47800 (permiteți-l în Fir
 ## Construire
 ```bash
 npm install
-npm run dist:win     # dist/Catedra-Setup-1.0.0.exe (pe Linux necesită pachetul nsis)
-npm run dist:linux   # dist/catedra_1.0.0_amd64.deb
+npm run dist:win     # dist/Catedra-Setup-1.1.0.exe (pe Linux necesită pachetul nsis)
+npm run dist:linux   # dist/catedra_1.1.0_amd64.deb
 npm run build:html   # Catedra.html
 npm run dist:android # android/app/build/outputs/apk/release/app-release.apk (necesită Android SDK; semnătura din android/keystore.properties)
 ```

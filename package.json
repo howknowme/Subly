@@ -1,7 +1,7 @@
 {
   "name": "catedra",
   "productName": "Catedra",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Catedra – asistentul digital al profesorului (catalog, medii, absențe, orar, planificare, proiecte de lecție, teste).",
   "main": "main.js",
   "author": {

@@ -597,7 +597,7 @@ Views.setari = () => {
     <div class="row"><span>Copie suplimentară în cloud: <b id="xdir">…</b></span><span class="spacer"></span><button class="btn ghost sm" id="xset">Alege dosarul (Google Drive, OneDrive, Yandex Disk…)</button><button class="btn ghost sm hidden" id="xclr">Oprește</button></div>` : ''}
     <div id="autobk" class="muted">Se încarcă…</div></div>
   <div class="card"><h2>Zonă periculoasă</h2><div class="row"><button class="btn ghost" data-demo>Încarcă date demonstrative</button><button class="btn danger" id="wipe">Șterge toate datele</button></div></div>
-  <p class="muted">Catedra v1.0 · funcționează complet offline · datele nu părăsesc calculatorul.</p>`);
+  <p class="muted">Catedra v1.1 · funcționează complet offline · datele nu părăsesc calculatorul.</p>`);
   $('#sv').onclick = () => { Object.assign(s, { teacher: $('#st').value.trim(), school: $('#ss').value.trim(), year: $('#sy').value.trim(), absLimit: Number($('#sa').value) || 10, periods: Number($('#sp').value) || 7, startTime: $('#sb').value || '08:00', lessonMin: Number($('#sl').value) || 50, breakMin: Number($('#sk').value) || 10 }); save(); toast('Setări salvate'); };
   $('#bk').onclick = () => download(`catedra_backup_${today()}.json`, JSON.stringify(D, null, 1), 'application/json');
   const restore = (txt, label = 'restaurare din fisier') => {
