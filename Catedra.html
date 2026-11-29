@@ -146,6 +146,60 @@ tr:hover td { background: var(--accent-2); }
 <div id="modal" class="modal hidden"><div class="modal-box" id="modal-box"></div></div>
 <div id="toast" class="toast hidden"></div>
 <script>
+/* Catedra – calculul mediilor (funcții pure, testate în test/grading.test.js).
+   Reguli uzuale în România / Republica Moldova:
+   - Media semestrială = media aritmetică a notelor, cu 2 zecimale exacte (trunchiere),
+     apoi rotunjită la întreg (x,50 → în favoarea elevului).
+   - Media anuală = media aritmetică a celor două medii semestriale, cu 2 zecimale exacte.
+   - Număr minim de note pe semestru = nr. ore/săptămână + 1 (minimum 2). */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Grading = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const EPS = 1e-9; // corectează erorile de virgulă mobilă (ex.: 8.29 * 100 = 828.9999…)
+
+  /** Păstrează exact 2 zecimale, fără rotunjire: 8.666 → 8.66. */
+  const trunc2 = (x) => Math.floor(x * 100 + EPS) / 100;
+
+  /** Rotunjire la întreg, x,50 în sus: 8.49 → 8, 8.50 → 9. */
+  const roundRo = (x) => Math.floor(x + 0.5 + EPS);
+
+  /** Validează o notă: număr întreg între 1 și 10. */
+  const isValidGrade = (v) => Number.isInteger(v) && v >= 1 && v <= 10;
+
+  /**
+   * Media semestrială dintr-o listă de note (numere sau obiecte {value}).
+   * @returns {{raw:number, final:number, count:number} | null} null dacă nu există note
+   */
+  function semesterAverage(grades) {
+    const vals = (grades || []).map((g) => (typeof g === 'number' ? g : g.value));
+    if (!vals.length) return null;
+    const raw = trunc2(vals.reduce((t, v) => t + v, 0) / vals.length);
+    return { raw, final: roundRo(raw), count: vals.length };
+  }
+
+  /** Media anuală din mediile finale ale semestrelor I și II; null dacă lipsește una. */
+  function yearAverage(sem1Final, sem2Final) {
+    if (sem1Final == null || sem2Final == null) return null;
+    return trunc2((sem1Final + sem2Final) / 2);
+  }
+
+  /** Numărul minim de note pe semestru pentru o disciplină cu `hours` ore pe săptămână. */
+  const minGrades = (hours) => Math.max(2, (Number(hours) || 1) + 1);
+
+  /** Numără absențele: total, motivate, nemotivate. */
+  function countAbsences(list) {
+    const a = list || [];
+    const mot = a.filter((x) => x.motivated).length;
+    return { total: a.length, mot, nem: a.length - mot };
+  }
+
+  return { EPS, trunc2, roundRo, isValidGrade, semesterAverage, yearAverage, minGrades, countAbsences };
+});
+
+</script>
+<script>
 /* Catedra – nucleul sincronizării (folosit în browser, Android și în procesul principal Electron).
    - Datele sunt împărțite în „entități” (o notă, o absență, o clasă cu elevii ei, o oră din orar...).
    - Fiecare entitate are un marcaj de timp al ultimei modificări; ștergerile lasă „pietre funerare”.
@@ -547,27 +601,15 @@ async function download(name, content, mime = 'text/plain') {
 }
 const csv = (rows) => '\ufeff' + rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
 
-// ---------- Calcul medii (reguli uzuale în România) ----------
-// Media semestrială = media aritmetică a notelor, rotunjită la întreg (x,50 -> în sus).
-// Media anuală = media aritmetică a celor două medii semestriale, cu 2 zecimale.
-const roundRo = (x) => Math.floor(x + 0.5 + 1e-9);
-const trunc2 = (x) => Math.floor(x * 100 + 1e-9) / 100;
+// ---------- Calcul medii (regulile sunt în grading.js, acoperite de teste) ----------
 function studentGrades(cid, sid, s = sem()) { return D.grades.filter((g) => g.classId === cid && g.studentId === sid && g.sem === s).sort((a, b) => a.date.localeCompare(b.date)); }
-function semAverage(cid, sid, s = sem()) {
-  const g = studentGrades(cid, sid, s); if (!g.length) return null;
-  const raw = g.reduce((t, x) => t + x.value, 0) / g.length;
-  return { raw: trunc2(raw), final: roundRo(trunc2(raw)), count: g.length };
-}
+const semAverage = (cid, sid, s = sem()) => Grading.semesterAverage(studentGrades(cid, sid, s));
 function yearAverage(cid, sid) {
   const a = semAverage(cid, sid, 1), b = semAverage(cid, sid, 2);
-  if (!a || !b) return null; return trunc2((a.final + b.final) / 2);
+  return Grading.yearAverage(a && a.final, b && b.final);
 }
-// Număr minim de note pe semestru: nr. ore/săpt. + 1 (minim 2 la o oră pe săptămână).
-const minGrades = (c) => Math.max(2, (Number(c.hours) || 1) + 1);
-function absCount(cid, sid, s = sem()) {
-  const a = D.absences.filter((x) => x.classId === cid && x.studentId === sid && x.sem === s);
-  return { total: a.length, mot: a.filter((x) => x.motivated).length, nem: a.filter((x) => !x.motivated).length };
-}
+const minGrades = (c) => Grading.minGrades(c.hours);
+const absCount = (cid, sid, s = sem()) => Grading.countAbsences(D.absences.filter((x) => x.classId === cid && x.studentId === sid && x.sem === s));
 function alerts() {
   const out = [];
   for (const c of D.classes) for (const st of c.students) {

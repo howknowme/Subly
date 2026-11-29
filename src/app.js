@@ -63,27 +63,15 @@ async function download(name, content, mime = 'text/plain') {
 }
 const csv = (rows) => '\ufeff' + rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
 
-// ---------- Calcul medii (reguli uzuale în România) ----------
-// Media semestrială = media aritmetică a notelor, rotunjită la întreg (x,50 -> în sus).
-// Media anuală = media aritmetică a celor două medii semestriale, cu 2 zecimale.
-const roundRo = (x) => Math.floor(x + 0.5 + 1e-9);
-const trunc2 = (x) => Math.floor(x * 100 + 1e-9) / 100;
+// ---------- Calcul medii (regulile sunt în grading.js, acoperite de teste) ----------
 function studentGrades(cid, sid, s = sem()) { return D.grades.filter((g) => g.classId === cid && g.studentId === sid && g.sem === s).sort((a, b) => a.date.localeCompare(b.date)); }
-function semAverage(cid, sid, s = sem()) {
-  const g = studentGrades(cid, sid, s); if (!g.length) return null;
-  const raw = g.reduce((t, x) => t + x.value, 0) / g.length;
-  return { raw: trunc2(raw), final: roundRo(trunc2(raw)), count: g.length };
-}
+const semAverage = (cid, sid, s = sem()) => Grading.semesterAverage(studentGrades(cid, sid, s));
 function yearAverage(cid, sid) {
   const a = semAverage(cid, sid, 1), b = semAverage(cid, sid, 2);
-  if (!a || !b) return null; return trunc2((a.final + b.final) / 2);
+  return Grading.yearAverage(a && a.final, b && b.final);
 }
-// Număr minim de note pe semestru: nr. ore/săpt. + 1 (minim 2 la o oră pe săptămână).
-const minGrades = (c) => Math.max(2, (Number(c.hours) || 1) + 1);
-function absCount(cid, sid, s = sem()) {
-  const a = D.absences.filter((x) => x.classId === cid && x.studentId === sid && x.sem === s);
-  return { total: a.length, mot: a.filter((x) => x.motivated).length, nem: a.filter((x) => !x.motivated).length };
-}
+const minGrades = (c) => Grading.minGrades(c.hours);
+const absCount = (cid, sid, s = sem()) => Grading.countAbsences(D.absences.filter((x) => x.classId === cid && x.studentId === sid && x.sem === s));
 function alerts() {
   const out = [];
   for (const c of D.classes) for (const st of c.students) {
