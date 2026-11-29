@@ -13,6 +13,12 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Zona din spatele barei de stare și a barei de navigare: aceeași culoare ca antetul aplicației, iconițe deschise. -->
+        <item name="android:windowBackground">@color/catedraBar</item>
+        <item name="android:statusBarColor">@color/catedraBar</item>
+        <item name="android:navigationBarColor">@color/catedraBar</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 
 

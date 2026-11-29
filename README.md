@@ -44,7 +44,7 @@ sudo apt install ./catedra_1.1.0_amd64.deb
 ```
 Aplicația apare în meniu la „Educație”. Datele se păstrează în `~/.config/Catedra`.
 
-**Android:** copiați `Catedra-1.1.1.apk` pe telefon și deschideți-l. Telefonul va cere permisiunea „Instalează aplicații necunoscute” pentru aplicația din care deschideți fișierul – permiteți-o.
+**Android:** copiați `Catedra-1.1.2.apk` pe telefon și deschideți-l. Telefonul va cere permisiunea „Instalează aplicații necunoscute” pentru aplicația din care deschideți fișierul – permiteți-o.
 
 ## Sincronizare automată prin Wi‑Fi
 1. Pe calculator: **Sincronizare Wi‑Fi → Pornește sincronizarea**. Apar adresa calculatorului și un cod de 16 caractere.
