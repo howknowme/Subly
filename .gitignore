@@ -3,3 +3,4 @@ dist/
 www/
 .DS_Store
 _site/
+js/bug-config.js

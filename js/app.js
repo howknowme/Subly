@@ -1007,9 +1007,33 @@ function viewPrefs() {
   return h('div', { class: 'stack prefs' }, general, reminders, rates, data, bug, about, thanks);
 }
 
-// Where bug reports go: a small Cloudflare Worker (worker/bug-report.js) that holds the
-// GitHub token and creates the issue. Empty: fall back to opening a pre-filled GitHub page.
-const BUG_ENDPOINT = '';
+// Where bug reports go. js/bug-config.js (not in git, only in local APK builds) can set
+//   export default { tgToken: '<bot token>', tgChat: '<chat id>' }  -> a Telegram message, or
+//   export default { endpoint: 'https://…workers.dev' }               -> the Cloudflare Worker.
+// Without it (the public web version), the button opens a pre-filled GitHub page.
+let bugConfig;
+async function loadBugConfig() {
+  if (bugConfig !== undefined) return bugConfig;
+  try { bugConfig = (await import('./bug-config.js')).default || null; } catch { bugConfig = null; }
+  return bugConfig;
+}
+
+async function sendBug(cfg, text, info) {
+  if (cfg.tgToken && cfg.tgChat) {
+    const msg = `🐞 Subly\n\n${text}\n\n— ${info.version} (${info.platform}), ${info.lang}\n${info.device}`.slice(0, 4000);
+    // Form encoding keeps this a "simple" request, so no CORS preflight is needed.
+    const res = await fetch(`https://api.telegram.org/bot${cfg.tgToken}/sendMessage`, {
+      method: 'POST', body: new URLSearchParams({ chat_id: cfg.tgChat, text: msg, disable_web_page_preview: 'true' }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!j.ok) throw new Error(j.description || String(res.status));
+    return;
+  }
+  const res = await fetch(cfg.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, ...info }) });
+  if (res.status === 429) { const e = new Error('too often'); e.tooOften = true; throw e; }
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || !j.ok) throw new Error(j.error || String(res.status));
+}
 
 function bugIssueUrl(text, info) {
   const firstLine = text.split('\n')[0].slice(0, 80);
@@ -1032,14 +1056,17 @@ async function reportBug(field, btn) {
     device: navigator.userAgent,
     lang: state.prefs.lang,
   };
-  if (!BUG_ENDPOINT) { openUrl(bugIssueUrl(text, info)); return; }
+  const cfg = await loadBugConfig();
+  if (!cfg || !(cfg.endpoint || (cfg.tgToken && cfg.tgChat))) { openUrl(bugIssueUrl(text, info)); return; }
+  // One report a minute from this device, so a stuck finger doesn't send ten.
+  let last = 0;
+  try { last = Number(localStorage.getItem('subly:bug-sent')) || 0; } catch { /* ignore */ }
+  if (Date.now() - last < 60_000) { toast(tp.bugTooOften); return; }
   btn.disabled = true;
   btn.textContent = tp.bugSending;
   try {
-    const res = await fetch(BUG_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, ...info }) });
-    if (res.status === 429) { toast(tp.bugTooOften); return; }
-    const j = await res.json().catch(() => ({}));
-    if (!res.ok || !j.ok) throw new Error(j.error || String(res.status));
+    try { await sendBug(cfg, text, info); } catch (e) { if (e.tooOften) { toast(tp.bugTooOften); return; } throw e; }
+    try { localStorage.setItem('subly:bug-sent', String(Date.now())); } catch { /* ignore */ }
     field.value = '';
     toast(tp.bugSent);
   } catch {
