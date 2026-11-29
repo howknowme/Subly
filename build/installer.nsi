@@ -5,7 +5,7 @@ Unicode true
 SetCompressor /SOLID lzma
 
 !define APPNAME "Catedra"
-!define VERSION "1.1.0"
+!define VERSION "1.1.2"
 !define PUBLISHER "Catedra"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Catedra"
 
