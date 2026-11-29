@@ -158,7 +158,9 @@ const Sync = (() => {
   function render(el) {
     const s = D.sync || {};
     const on = isHub() ? s.hub && s.hub.enabled : !!s.peer;
-    el.innerHTML = on ? `<span>${status.ok === false ? '⚠️' : '📶'} Wi‑Fi: ${esc(status.ok === false ? status.text : status.text || 'activ')}</span>` : '';
+    // Pe telefon/browser starea apare mereu (și când nu e conectat), ca drum rapid spre sincronizare.
+    el.innerHTML = on ? `<span>${status.ok === false ? '⚠️' : '📶'} Wi‑Fi: ${esc(status.ok === false ? status.text : status.text || 'activ')}</span>`
+      : isHub() ? '' : '<span>📶 Wi‑Fi: neconectat · atingeți pentru a conecta</span>';
   }
 
   async function init() {

@@ -90,12 +90,21 @@ const needClasses = () => `<div class="card empty">Nu aveți încă nicio clasă
 
 function go(view) {
   current = view; state.editing = false;
+  toggleMenu(false);
   $$('#nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
   $$('.seg button').forEach((b) => b.classList.toggle('active', Number(b.dataset.sem) === sem()));
   (Views[view] || Views.acasa)();
   $('#view').scrollTop = 0;
 }
 window.go = go;
+function toggleMenu(open) {
+  const sb = $('.sidebar'), btn = $('#menu-btn'); if (!sb || !btn) return;
+  const on = open === undefined ? !sb.classList.contains('open') : open;
+  sb.classList.toggle('open', on);
+  btn.setAttribute('aria-expanded', String(on));
+  btn.textContent = on ? '✕ Închide' : '☰ Meniu';
+}
+$('#menu-btn').addEventListener('click', () => toggleMenu());
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-go],[data-close],[data-demo]'); if (!t) return;
   e.preventDefault();
@@ -128,6 +137,7 @@ Views.acasa = () => {
     <div class="card"><h2>⏰ Orele de azi</h2>${day ? (todaySlots.length ? `<table>${todaySlots.map((x) => `<tr><td><b>Ora ${x.p}</b><br><span class="muted">${periodTime(x.p)}</span></td><td>${esc(cls(x.s.classId)?.name || x.s.label || '')} ${x.s.room ? `<span class="muted">· sala ${esc(x.s.room)}</span>` : ''}</td><td>${x.s.classId ? `<button class="btn sm" data-go="catalog" data-cls="${x.s.classId}">Catalog</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nu aveți ore programate azi. Completați orarul în secțiunea „Orar”.</p>') : '<p class="muted">Weekend plăcut! 🌿</p>'}</div>
     <div class="card"><h2>🔔 De rezolvat (${al.length})</h2>${al.length ? al.slice(0, 12).map((a) => `<div class="alert ${a.type === 'bad' ? 'bad' : ''}">${esc(a.text)}</div>`).join('') + (al.length > 12 ? `<p class="muted">… și încă ${al.length - 12}</p>` : '') : '<p class="muted">Totul este în ordine. ✅</p>'}</div>
   </div>
+  ${!window.desktop && !(D.sync && D.sync.peer) ? `<div class="card"><h2>📶 Sincronizare cu calculatorul</h2><p class="muted">Conectați această aplicație la Catedra de pe calculator, prin Wi‑Fi: notele și absențele vor fi aceleași pe ambele dispozitive.</p><button class="btn" data-go="sync">Conectează prin Wi‑Fi</button></div>` : ''}
   ${D.classes.length ? '' : `<div class="card"><h2>Primii pași</h2><ol><li>Adăugați clasele și lipiți lista de elevi (<a href="#" data-go="clase">Clase și elevi</a>).</li><li>Completați orarul.</li><li>Puneți note și absențe – mediile și alertele se calculează automat.</li><li>Generați planificări, proiecte de lecție, teste și rapoarte pentru părinți, gata de tipărit.</li></ol><button class="btn ghost" data-demo>Încarcă date demonstrative</button></div>`}`);
 };
 function periodTime(p) {

@@ -27,6 +27,7 @@ body { font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; ba
 .brand { display: flex; gap: 10px; align-items: center; padding: 4px 8px 18px; }
 .brand strong { display: block; font-size: 18px; color: #fff; }
 .brand small { opacity: .7; }
+.menu-btn { display: none; }
 .logo { width: 38px; height: 38px; border-radius: 10px; background: #5cb8b2; color: #0d1f22; display: grid; place-items: center; font-weight: 800; font-size: 20px; }
 nav button { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit; padding: 9px 12px; border-radius: 8px; font-size: 14px; cursor: pointer; margin-bottom: 2px; }
 nav button:hover { background: rgba(255,255,255,.07); }
@@ -100,10 +101,15 @@ tr:hover td { background: var(--accent-2); }
 @media (max-width: 760px) {
   body { flex-direction: column; height: auto; min-height: 100%; }
   .sidebar { width: 100%; padding: 10px max(16px, env(safe-area-inset-left, 0px)); }
-  .brand { padding: 0 0 8px; }
-  nav { display: flex; overflow-x: auto; gap: 4px; padding-bottom: 6px; }
-  nav button { width: auto; white-space: nowrap; margin: 0; }
-  .sem-switch { margin-top: 4px; padding: 4px 0; }
+  /* Pe telefon: bara de sus are logo, „Meniu” și starea Wi‑Fi; secțiunile se deschid ca o grilă cu butoane mari. */
+  .brand { padding: 0 0 6px; }
+  .menu-btn { display: block; margin-left: auto; background: #5cb8b2; color: #0d1f22; border: 0; border-radius: 10px; padding: 10px 16px; font-size: 16px; font-weight: 700; cursor: pointer; }
+  nav, .sem-switch { display: none; }
+  .sidebar.open nav { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px 0; }
+  .sidebar.open nav button { margin: 0; padding: 14px 10px; font-size: 15px; background: rgba(255,255,255,.07); border-radius: 10px; }
+  .sidebar.open nav button.active { background: rgba(92,184,178,.35); }
+  .sidebar.open .sem-switch { display: block; margin-top: 4px; padding: 4px 0 8px; }
+  .sync-status { margin: 2px 0 4px; padding: 10px 12px; font-size: 14px; }
   main { overflow: visible; padding: 18px max(16px, env(safe-area-inset-right, 0px)) 60px max(16px, env(safe-area-inset-left, 0px)); }
   .card { overflow-x: auto; }
   .big-name { font-size: 34px; }
@@ -123,7 +129,7 @@ tr:hover td { background: var(--accent-2); }
 </head>
 <body>
 <aside class="sidebar no-print">
-  <div class="brand"><span class="logo">C</span><div><strong>Catedra</strong><small>asistentul profesorului</small></div></div>
+  <div class="brand"><span class="logo">C</span><div><strong>Catedra</strong><small>asistentul profesorului</small></div><button id="menu-btn" class="menu-btn" aria-expanded="false" aria-controls="nav">☰ Meniu</button></div>
   <nav id="nav">
     <button data-view="acasa">🏠 Acasă</button>
     <button data-view="clase">👥 Clase și elevi</button>
@@ -693,7 +699,9 @@ const Sync = (() => {
   function render(el) {
     const s = D.sync || {};
     const on = isHub() ? s.hub && s.hub.enabled : !!s.peer;
-    el.innerHTML = on ? `<span>${status.ok === false ? '⚠️' : '📶'} Wi‑Fi: ${esc(status.ok === false ? status.text : status.text || 'activ')}</span>` : '';
+    // Pe telefon/browser starea apare mereu (și când nu e conectat), ca drum rapid spre sincronizare.
+    el.innerHTML = on ? `<span>${status.ok === false ? '⚠️' : '📶'} Wi‑Fi: ${esc(status.ok === false ? status.text : status.text || 'activ')}</span>`
+      : isHub() ? '' : '<span>📶 Wi‑Fi: neconectat · atingeți pentru a conecta</span>';
   }
 
   async function init() {
@@ -860,12 +868,21 @@ const needClasses = () => `<div class="card empty">Nu aveți încă nicio clasă
 
 function go(view) {
   current = view; state.editing = false;
+  toggleMenu(false);
   $$('#nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
   $$('.seg button').forEach((b) => b.classList.toggle('active', Number(b.dataset.sem) === sem()));
   (Views[view] || Views.acasa)();
   $('#view').scrollTop = 0;
 }
 window.go = go;
+function toggleMenu(open) {
+  const sb = $('.sidebar'), btn = $('#menu-btn'); if (!sb || !btn) return;
+  const on = open === undefined ? !sb.classList.contains('open') : open;
+  sb.classList.toggle('open', on);
+  btn.setAttribute('aria-expanded', String(on));
+  btn.textContent = on ? '✕ Închide' : '☰ Meniu';
+}
+$('#menu-btn').addEventListener('click', () => toggleMenu());
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-go],[data-close],[data-demo]'); if (!t) return;
   e.preventDefault();
@@ -898,6 +915,7 @@ Views.acasa = () => {
     <div class="card"><h2>⏰ Orele de azi</h2>${day ? (todaySlots.length ? `<table>${todaySlots.map((x) => `<tr><td><b>Ora ${x.p}</b><br><span class="muted">${periodTime(x.p)}</span></td><td>${esc(cls(x.s.classId)?.name || x.s.label || '')} ${x.s.room ? `<span class="muted">· sala ${esc(x.s.room)}</span>` : ''}</td><td>${x.s.classId ? `<button class="btn sm" data-go="catalog" data-cls="${x.s.classId}">Catalog</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nu aveți ore programate azi. Completați orarul în secțiunea „Orar”.</p>') : '<p class="muted">Weekend plăcut! 🌿</p>'}</div>
     <div class="card"><h2>🔔 De rezolvat (${al.length})</h2>${al.length ? al.slice(0, 12).map((a) => `<div class="alert ${a.type === 'bad' ? 'bad' : ''}">${esc(a.text)}</div>`).join('') + (al.length > 12 ? `<p class="muted">… și încă ${al.length - 12}</p>` : '') : '<p class="muted">Totul este în ordine. ✅</p>'}</div>
   </div>
+  ${!window.desktop && !(D.sync && D.sync.peer) ? `<div class="card"><h2>📶 Sincronizare cu calculatorul</h2><p class="muted">Conectați această aplicație la Catedra de pe calculator, prin Wi‑Fi: notele și absențele vor fi aceleași pe ambele dispozitive.</p><button class="btn" data-go="sync">Conectează prin Wi‑Fi</button></div>` : ''}
   ${D.classes.length ? '' : `<div class="card"><h2>Primii pași</h2><ol><li>Adăugați clasele și lipiți lista de elevi (<a href="#" data-go="clase">Clase și elevi</a>).</li><li>Completați orarul.</li><li>Puneți note și absențe – mediile și alertele se calculează automat.</li><li>Generați planificări, proiecte de lecție, teste și rapoarte pentru părinți, gata de tipărit.</li></ol><button class="btn ghost" data-demo>Încarcă date demonstrative</button></div>`}`);
 };
 function periodTime(p) {
