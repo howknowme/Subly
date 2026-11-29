@@ -444,18 +444,19 @@ const Store = (() => {
     keyCache.set(c, key);
     return key;
   }
-  async function seal(code, obj) {
+  // `now` = ora „comună” (ora calculatorului-centru, corectată cu diferența de ceas a dispozitivului).
+  async function seal(code, obj, now = Date.now()) {
     const key = await deriveKey(code);
     const iv = new Uint8Array(12); globalThis.crypto.getRandomValues(iv);
-    const ct = await subtle().encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify({ t: Date.now(), d: obj })));
+    const ct = await subtle().encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify({ t: now, d: obj })));
     return { v: 1, iv: b64(iv), ct: b64(ct) };
   }
   // Aruncă eroare dacă codul e greșit sau mesajul e mai vechi de 10 minute (protecție la reluare).
-  async function open(code, msg, maxSkewMs = 10 * 60 * 1000) {
+  async function open(code, msg, maxSkewMs = 10 * 60 * 1000, now = Date.now()) {
     const key = await deriveKey(code);
     const pt = await subtle().decrypt({ name: 'AES-GCM', iv: unb64(msg.iv) }, key, unb64(msg.ct));
     const o = JSON.parse(dec.decode(pt));
-    if (Math.abs(Date.now() - o.t) > maxSkewMs) throw new Error('mesaj expirat – verificați ora pe dispozitive');
+    if (Math.abs(now - o.t) > maxSkewMs) throw new Error('mesaj expirat – verificați ora pe dispozitive');
     return o.d;
   }
 
@@ -484,8 +485,11 @@ const Store = (() => {
   const hashes = (ent) => { const h = {}; for (const [k, v] of Object.entries(ent)) h[k] = JSON.stringify(v); return h; };
 
   // Marchează ce s-a schimbat de la ultima salvare. meta[k] = timpul modificării, del[k] = timpul ștergerii.
-  function stamp(sync, prevHashes, ent) {
-    const now = () => (sync.clock = Math.max(Date.now(), (sync.clock || 0) + 1));
+  // Ceas „hibrid”: niciodată în urma celui mai mare marcaj văzut (local sau primit), deci o modificare nouă
+  // primește mereu un marcaj mai mare decât tot ce știe dispozitivul – chiar dacă ceasul lui e dat înapoi.
+  const tick = (sync, nowFn) => (sync.clock = Math.max(nowFn(), (sync.clock || 0) + 1));
+  function stamp(sync, prevHashes, ent, nowFn = Date.now) {
+    const now = () => tick(sync, nowFn);
     const cur = hashes(ent);
     let changed = false;
     for (const [k, h] of Object.entries(cur)) {
@@ -501,10 +505,11 @@ const Store = (() => {
   function merge(local, remote) {
     const out = { ent: {}, meta: {}, del: {} };
     const keys = new Set([...Object.keys(local.meta), ...Object.keys(local.del), ...Object.keys(remote.meta || {}), ...Object.keys(remote.del || {})]);
-    let changedLocal = false;
+    let changedLocal = false, maxTs = 0;
     for (const k of keys) {
       const lt = Math.max(local.meta[k] || 0, local.del[k] || 0);
       const rt = Math.max((remote.meta || {})[k] || 0, (remote.del || {})[k] || 0);
+      maxTs = Math.max(maxTs, lt, rt);
       const src = rt > lt ? remote : local;
       if (src === remote) changedLocal = true;
       if ((src.del || {})[k] && (src.del[k] >= ((src.meta || {})[k] || 0))) out.del[k] = src.del[k];
@@ -512,10 +517,18 @@ const Store = (() => {
     }
     // Entități fără marcaj (date foarte vechi) – se păstrează.
     for (const [k, v] of Object.entries(local.ent)) if (!(k in out.ent) && !(k in out.del)) { out.ent[k] = v; }
-    return { merged: out, changedLocal };
+    return { merged: out, changedLocal, maxTs };
   }
 
-  return { PORT, randomCode, randomId, normCode, seal, open, entities, applyEntities, hashes, stamp, merge };
+  /** După restaurare: toate entitățile prezente devin „noi” (câștigă), dar fără pietre funerare –
+      ce au în plus celelalte dispozitive (ex. note mai noi decât copia) se păstrează. */
+  function rebase(sync, ent, nowFn = Date.now) {
+    sync.meta = {}; sync.del = {};
+    for (const k of Object.keys(ent)) sync.meta[k] = tick(sync, nowFn);
+    return hashes(ent);
+  }
+
+  return { PORT, randomCode, randomId, normCode, seal, open, entities, applyEntities, hashes, stamp, merge, rebase };
 });
 
 </script>
@@ -528,6 +541,10 @@ const Sync = (() => {
   const C = SyncCore;
   let hashes = {};
   let timer = null, busy = false, lastScan = 0;
+  // Diferența dintre ceasul calculatorului-centru și ceasul acestui dispozitiv (măsurată la fiecare contact).
+  // Toate marcajele și mesajele folosesc ora calculatorului, deci un telefon cu ora greșită nu mai strică nimic.
+  let clockOffset = 0;
+  const now = () => Date.now() + clockOffset;
   const status = { text: '', ok: null, at: 0 };
   const isHub = () => !!(window.desktop && window.desktop.syncServer);
 
@@ -541,19 +558,31 @@ const Sync = (() => {
   // Apelată la fiecare salvare: notează ce s-a modificat.
   function onSave() {
     const s = ensure();
-    const r = C.stamp(s, hashes, C.entities(D));
+    const r = C.stamp(s, hashes, C.entities(D), now);
     hashes = r.hashes;
     if (r.changed && s.peer) schedule(2500);
   }
   // Apelată după ce datele au fost încărcate / înlocuite din afară.
   function reset() { ensure(); hashes = C.hashes(C.entities(D)); }
+  /** După restaurare: datele restaurate câștigă, dar nu se trimit ștergeri (celelalte dispozitive își păstrează noutățile). */
+  function afterReplace() { hashes = C.rebase(ensure(), C.entities(D), now); if (ensure().peer) schedule(1500); }
+  /** După „Șterge toate datele”: doar acest dispozitiv se golește; legătura Wi‑Fi se desface, fără ștergeri trimise. */
+  async function detachForWipe(oldSync) {
+    if (isHub() && oldSync && oldSync.hub && oldSync.hub.enabled) { try { await window.desktop.syncServer({ enabled: false }); } catch (e) {} }
+    clearTimeout(timer);
+    D.sync = { deviceId: C.randomId(), meta: {}, del: {}, clock: (oldSync && oldSync.clock) || 0, peer: null, hub: null };
+    hashes = C.hashes(C.entities(D));
+    setStatus('', null);
+  }
 
   // Îmbină o stare primită și reafișează (fără a strica un formular deschis).
   function absorb(remote) {
     const s = ensure();
-    const { merged, changedLocal } = C.merge(stateForWire(), remote);
+    const { merged, changedLocal, maxTs } = C.merge(stateForWire(), remote);
+    merged.maxTs = maxTs;
     C.applyEntities(D, merged.ent);
     s.meta = merged.meta; s.del = merged.del;
+    s.clock = Math.max(s.clock || 0, merged.maxTs || 0); // ceas hibrid: nu rămâne în urma a ce a văzut
     hashes = C.hashes(C.entities(D));
     persist();
     if (changedLocal) refreshView();
@@ -573,16 +602,19 @@ const Sync = (() => {
   const base = (host) => `http://${host}:${C.PORT}/catedra`;
 
   async function hello(host, ms) {
+    const t0 = Date.now();
     const r = await timeoutFetch(base(host) + '/hello', {}, ms);
     const j = await r.json(); if (j.app !== 'catedra') throw new Error('nu este Catedra');
+    const t1 = Date.now();
+    if (Number.isFinite(j.now)) clockOffset = j.now + (t1 - t0) / 2 - t1;
     return j;
   }
   async function exchange(host, code) {
-    const msg = await C.seal(code, { from: ensure().deviceId, name: deviceName(), state: stateForWire() });
+    const msg = await C.seal(code, { from: ensure().deviceId, name: deviceName(), state: stateForWire() }, now());
     const r = await timeoutFetch(base(host) + '/sync', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(msg) }, 15000);
     if (r.status === 403) throw new Error('cod greșit');
     if (!r.ok) throw new Error('eroare server ' + r.status);
-    return C.open(code, await r.json());
+    return C.open(code, await r.json(), undefined, now());
   }
   // Caută calculatorul în aceeași rețea (dacă i s-a schimbat adresa IP).
   async function scan(prevHost, hubId) {
@@ -681,7 +713,7 @@ const Sync = (() => {
     setInterval(() => render(el), 30000);
   }
 
-  return { init, onSave, reset, syncNow, pair, unpair, hubStart, hubStop, hubNewCode, isHub, status, statusLine, ago };
+  return { init, onSave, reset, afterReplace, detachForWipe, syncNow, pair, unpair, hubStart, hubStop, hubNewCode, isHub, status, statusLine, ago };
 })();
 
 </script>
@@ -752,6 +784,7 @@ async function replaceData(json, label) {
   await Store.snapshot('inainte de ' + label);
   D = { ...d, sync: D.sync };
   Store.unblock();
+  Sync.afterReplace(); // datele restaurate câștigă, fără a șterge noutățile de pe alte dispozitive
   save();
 }
 
@@ -1346,7 +1379,7 @@ Views.setari = () => {
   renderAutoBackups(restore);
   $('#rs').onclick = async () => { if (window.desktop) { const t = await window.desktop.importFile(); t && restore(t); } else $('#rf').click(); };
   $('#rf').onchange = (e) => { const f = e.target.files[0]; if (f) f.text().then(restore); };
-  $('#wipe').onclick = () => ask('Sigur ștergeți TOATE datele? Se face automat o copie înainte, din care le puteți recupera (Setări → Copii de rezervă automate).', async () => { await Store.snapshot('inainte de stergerea tuturor datelor'); D = { ...blank(), sync: D.sync }; save(); go('acasa'); }, 'Da, șterge tot');
+  $('#wipe').onclick = () => ask('Sigur ștergeți TOATE datele de pe acest dispozitiv? Se face automat o copie înainte (Setări → Copii de rezervă automate). Celelalte dispozitive conectate prin Wi‑Fi NU sunt afectate, iar legătura cu ele se desface.', async () => { await Store.snapshot('inainte de stergerea tuturor datelor'); const old = D.sync; D = blank(); await Sync.detachForWipe(old); save(); go('acasa'); }, 'Da, șterge tot');
   if (window.desktop) {
     $('#bdir').onclick = () => window.desktop.openBackupDir();
     const showX = (d) => { $('#xdir').textContent = d || 'neconfigurată'; $('#xclr').classList.toggle('hidden', !d); };

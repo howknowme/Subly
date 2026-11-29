@@ -33,18 +33,19 @@
     keyCache.set(c, key);
     return key;
   }
-  async function seal(code, obj) {
+  // `now` = ora „comună” (ora calculatorului-centru, corectată cu diferența de ceas a dispozitivului).
+  async function seal(code, obj, now = Date.now()) {
     const key = await deriveKey(code);
     const iv = new Uint8Array(12); globalThis.crypto.getRandomValues(iv);
-    const ct = await subtle().encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify({ t: Date.now(), d: obj })));
+    const ct = await subtle().encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify({ t: now, d: obj })));
     return { v: 1, iv: b64(iv), ct: b64(ct) };
   }
   // Aruncă eroare dacă codul e greșit sau mesajul e mai vechi de 10 minute (protecție la reluare).
-  async function open(code, msg, maxSkewMs = 10 * 60 * 1000) {
+  async function open(code, msg, maxSkewMs = 10 * 60 * 1000, now = Date.now()) {
     const key = await deriveKey(code);
     const pt = await subtle().decrypt({ name: 'AES-GCM', iv: unb64(msg.iv) }, key, unb64(msg.ct));
     const o = JSON.parse(dec.decode(pt));
-    if (Math.abs(Date.now() - o.t) > maxSkewMs) throw new Error('mesaj expirat – verificați ora pe dispozitive');
+    if (Math.abs(now - o.t) > maxSkewMs) throw new Error('mesaj expirat – verificați ora pe dispozitive');
     return o.d;
   }
 
@@ -73,8 +74,11 @@
   const hashes = (ent) => { const h = {}; for (const [k, v] of Object.entries(ent)) h[k] = JSON.stringify(v); return h; };
 
   // Marchează ce s-a schimbat de la ultima salvare. meta[k] = timpul modificării, del[k] = timpul ștergerii.
-  function stamp(sync, prevHashes, ent) {
-    const now = () => (sync.clock = Math.max(Date.now(), (sync.clock || 0) + 1));
+  // Ceas „hibrid”: niciodată în urma celui mai mare marcaj văzut (local sau primit), deci o modificare nouă
+  // primește mereu un marcaj mai mare decât tot ce știe dispozitivul – chiar dacă ceasul lui e dat înapoi.
+  const tick = (sync, nowFn) => (sync.clock = Math.max(nowFn(), (sync.clock || 0) + 1));
+  function stamp(sync, prevHashes, ent, nowFn = Date.now) {
+    const now = () => tick(sync, nowFn);
     const cur = hashes(ent);
     let changed = false;
     for (const [k, h] of Object.entries(cur)) {
@@ -90,10 +94,11 @@
   function merge(local, remote) {
     const out = { ent: {}, meta: {}, del: {} };
     const keys = new Set([...Object.keys(local.meta), ...Object.keys(local.del), ...Object.keys(remote.meta || {}), ...Object.keys(remote.del || {})]);
-    let changedLocal = false;
+    let changedLocal = false, maxTs = 0;
     for (const k of keys) {
       const lt = Math.max(local.meta[k] || 0, local.del[k] || 0);
       const rt = Math.max((remote.meta || {})[k] || 0, (remote.del || {})[k] || 0);
+      maxTs = Math.max(maxTs, lt, rt);
       const src = rt > lt ? remote : local;
       if (src === remote) changedLocal = true;
       if ((src.del || {})[k] && (src.del[k] >= ((src.meta || {})[k] || 0))) out.del[k] = src.del[k];
@@ -101,8 +106,16 @@
     }
     // Entități fără marcaj (date foarte vechi) – se păstrează.
     for (const [k, v] of Object.entries(local.ent)) if (!(k in out.ent) && !(k in out.del)) { out.ent[k] = v; }
-    return { merged: out, changedLocal };
+    return { merged: out, changedLocal, maxTs };
   }
 
-  return { PORT, randomCode, randomId, normCode, seal, open, entities, applyEntities, hashes, stamp, merge };
+  /** După restaurare: toate entitățile prezente devin „noi” (câștigă), dar fără pietre funerare –
+      ce au în plus celelalte dispozitive (ex. note mai noi decât copia) se păstrează. */
+  function rebase(sync, ent, nowFn = Date.now) {
+    sync.meta = {}; sync.del = {};
+    for (const k of Object.keys(ent)) sync.meta[k] = tick(sync, nowFn);
+    return hashes(ent);
+  }
+
+  return { PORT, randomCode, randomId, normCode, seal, open, entities, applyEntities, hashes, stamp, merge, rebase };
 });

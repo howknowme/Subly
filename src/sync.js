@@ -6,6 +6,10 @@ const Sync = (() => {
   const C = SyncCore;
   let hashes = {};
   let timer = null, busy = false, lastScan = 0;
+  // Diferența dintre ceasul calculatorului-centru și ceasul acestui dispozitiv (măsurată la fiecare contact).
+  // Toate marcajele și mesajele folosesc ora calculatorului, deci un telefon cu ora greșită nu mai strică nimic.
+  let clockOffset = 0;
+  const now = () => Date.now() + clockOffset;
   const status = { text: '', ok: null, at: 0 };
   const isHub = () => !!(window.desktop && window.desktop.syncServer);
 
@@ -19,19 +23,31 @@ const Sync = (() => {
   // Apelată la fiecare salvare: notează ce s-a modificat.
   function onSave() {
     const s = ensure();
-    const r = C.stamp(s, hashes, C.entities(D));
+    const r = C.stamp(s, hashes, C.entities(D), now);
     hashes = r.hashes;
     if (r.changed && s.peer) schedule(2500);
   }
   // Apelată după ce datele au fost încărcate / înlocuite din afară.
   function reset() { ensure(); hashes = C.hashes(C.entities(D)); }
+  /** După restaurare: datele restaurate câștigă, dar nu se trimit ștergeri (celelalte dispozitive își păstrează noutățile). */
+  function afterReplace() { hashes = C.rebase(ensure(), C.entities(D), now); if (ensure().peer) schedule(1500); }
+  /** După „Șterge toate datele”: doar acest dispozitiv se golește; legătura Wi‑Fi se desface, fără ștergeri trimise. */
+  async function detachForWipe(oldSync) {
+    if (isHub() && oldSync && oldSync.hub && oldSync.hub.enabled) { try { await window.desktop.syncServer({ enabled: false }); } catch (e) {} }
+    clearTimeout(timer);
+    D.sync = { deviceId: C.randomId(), meta: {}, del: {}, clock: (oldSync && oldSync.clock) || 0, peer: null, hub: null };
+    hashes = C.hashes(C.entities(D));
+    setStatus('', null);
+  }
 
   // Îmbină o stare primită și reafișează (fără a strica un formular deschis).
   function absorb(remote) {
     const s = ensure();
-    const { merged, changedLocal } = C.merge(stateForWire(), remote);
+    const { merged, changedLocal, maxTs } = C.merge(stateForWire(), remote);
+    merged.maxTs = maxTs;
     C.applyEntities(D, merged.ent);
     s.meta = merged.meta; s.del = merged.del;
+    s.clock = Math.max(s.clock || 0, merged.maxTs || 0); // ceas hibrid: nu rămâne în urma a ce a văzut
     hashes = C.hashes(C.entities(D));
     persist();
     if (changedLocal) refreshView();
@@ -51,16 +67,19 @@ const Sync = (() => {
   const base = (host) => `http://${host}:${C.PORT}/catedra`;
 
   async function hello(host, ms) {
+    const t0 = Date.now();
     const r = await timeoutFetch(base(host) + '/hello', {}, ms);
     const j = await r.json(); if (j.app !== 'catedra') throw new Error('nu este Catedra');
+    const t1 = Date.now();
+    if (Number.isFinite(j.now)) clockOffset = j.now + (t1 - t0) / 2 - t1;
     return j;
   }
   async function exchange(host, code) {
-    const msg = await C.seal(code, { from: ensure().deviceId, name: deviceName(), state: stateForWire() });
+    const msg = await C.seal(code, { from: ensure().deviceId, name: deviceName(), state: stateForWire() }, now());
     const r = await timeoutFetch(base(host) + '/sync', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(msg) }, 15000);
     if (r.status === 403) throw new Error('cod greșit');
     if (!r.ok) throw new Error('eroare server ' + r.status);
-    return C.open(code, await r.json());
+    return C.open(code, await r.json(), undefined, now());
   }
   // Caută calculatorul în aceeași rețea (dacă i s-a schimbat adresa IP).
   async function scan(prevHost, hubId) {
@@ -159,5 +178,5 @@ const Sync = (() => {
     setInterval(() => render(el), 30000);
   }
 
-  return { init, onSave, reset, syncNow, pair, unpair, hubStart, hubStop, hubNewCode, isHub, status, statusLine, ago };
+  return { init, onSave, reset, afterReplace, detachForWipe, syncNow, pair, unpair, hubStart, hubStop, hubNewCode, isHub, status, statusLine, ago };
 })();

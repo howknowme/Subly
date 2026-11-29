@@ -14,6 +14,7 @@ async function replaceData(json, label) {
   await Store.snapshot('inainte de ' + label);
   D = { ...d, sync: D.sync };
   Store.unblock();
+  Sync.afterReplace(); // datele restaurate câștigă, fără a șterge noutățile de pe alte dispozitive
   save();
 }
 
@@ -608,7 +609,7 @@ Views.setari = () => {
   renderAutoBackups(restore);
   $('#rs').onclick = async () => { if (window.desktop) { const t = await window.desktop.importFile(); t && restore(t); } else $('#rf').click(); };
   $('#rf').onchange = (e) => { const f = e.target.files[0]; if (f) f.text().then(restore); };
-  $('#wipe').onclick = () => ask('Sigur ștergeți TOATE datele? Se face automat o copie înainte, din care le puteți recupera (Setări → Copii de rezervă automate).', async () => { await Store.snapshot('inainte de stergerea tuturor datelor'); D = { ...blank(), sync: D.sync }; save(); go('acasa'); }, 'Da, șterge tot');
+  $('#wipe').onclick = () => ask('Sigur ștergeți TOATE datele de pe acest dispozitiv? Se face automat o copie înainte (Setări → Copii de rezervă automate). Celelalte dispozitive conectate prin Wi‑Fi NU sunt afectate, iar legătura cu ele se desface.', async () => { await Store.snapshot('inainte de stergerea tuturor datelor'); const old = D.sync; D = blank(); await Sync.detachForWipe(old); save(); go('acasa'); }, 'Da, șterge tot');
   if (window.desktop) {
     $('#bdir').onclick = () => window.desktop.openBackupDir();
     const showX = (d) => { $('#xdir').textContent = d || 'neconfigurată'; $('#xclr').classList.toggle('hidden', !d); };

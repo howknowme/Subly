@@ -83,7 +83,7 @@ async function handle(req, res) {
   if (req.method === 'OPTIONS') return send(res, 204);
   if (!syncCfg) return send(res, 503, { error: 'oprit' });
   const url = req.url.split('?')[0];
-  if (req.method === 'GET' && url === '/catedra/hello') return send(res, 200, { app: 'catedra', v: 1, id: syncCfg.id });
+  if (req.method === 'GET' && url === '/catedra/hello') return send(res, 200, { app: 'catedra', v: 1, id: syncCfg.id, now: Date.now() });
   if (req.method === 'POST' && url === '/catedra/sync') {
     const ip = req.socket.remoteAddress;
     const f = failures.get(ip) || { n: 0, t: Date.now() };
