@@ -249,6 +249,16 @@
   .quotes cite { display: block; margin-top: 16px; color: var(--text-2); font-style: normal; font-size: 17px; }
 
   /* ===================================================================
+     What's new: a plain list of recent changes
+     =================================================================== */
+  .news { text-align: center; }
+  .news ul { list-style: none; margin: 56px auto 0; padding: 0; max-width: 40em; text-align: left; }
+  .news li { padding: 18px 0; border-top: 1px solid var(--line); }
+  .news li:last-child { border-bottom: 1px solid var(--line); }
+  .news li b { display: block; font-size: 19px; font-weight: 600; letter-spacing: -.02em; }
+  .news li span { display: block; margin-top: 4px; color: var(--text-2); }
+
+  /* ===================================================================
      Thanks: the people who tested the app
      =================================================================== */
   .thanks { text-align: center; }
@@ -374,11 +384,11 @@
       <h2 class="h-section" id="features-title" data-reveal>Всё под контролем. Ничего лишнего.</h2>
       <div class="bento" data-stagger>
         <article class="card big" data-reveal>
-          <h3>Напомнит за день. Даже если приложение закрыто.</h3>
-          <p>О списании, о счёте за квартиру и о конце пробного периода, пока его ещё можно отменить.</p>
+          <h3>Напомнит заранее. Во время, которое вы выберете.</h3>
+          <p>За день или в день списания, хоть в 08:30, хоть в 21:15. Даже если приложение закрыто. Несколько списаний сразу — одно уведомление.</p>
           <div class="notes" aria-hidden="true">
             <div class="note"><span class="note-icon"><img src="icon.svg" alt="" width="38" height="38"></span><div><span class="when">сейчас</span><b>Завтра спишется 650 ₽</b><br><span class="what">Мобильная связь</span></div></div>
-            <div class="note"><span class="note-icon"><img src="icon.svg" alt="" width="38" height="38"></span><div><span class="when">9:00</span><b>Пробный период закончится</b><br><span class="what">Okko, потом 399 ₽ в месяц</span></div></div>
+            <div class="note"><span class="note-icon"><img src="icon.svg" alt="" width="38" height="38"></span><div><span class="when">08:30</span><b>Напоминаний о подписках: 2</b><br><span class="what">Spotify, iCloud+. Всего 719 ₽</span></div></div>
           </div>
         </article>
         <article class="card" data-reveal>
@@ -434,7 +444,7 @@
       <h2 class="h-section" id="specs-title" data-reveal>Маленькое. Точное.</h2>
       <ul class="specs" data-stagger>
         <li data-reveal><b>0 ₽</b><span>стоимость, без рекламы<br>и платных функций</span></li>
-        <li data-reveal><b>1 день</b><span>до списания приходит<br>напоминание</span></li>
+        <li data-reveal><b>До минуты</b><span>время напоминания<br>выбираете сами</span></li>
         <li data-reveal><b>12 мес.</b><span>прогноз расходов<br>вперёд</span></li>
         <li data-reveal><b>40+</b><span>валют с пересчётом<br>в одну сумму</span></li>
         <li data-reveal><b>0</b><span>трекеров, аналитики<br>и серверов</span></li>
@@ -481,6 +491,22 @@
   </section>
   -->
 
+  <!-- ============ What's new ============ -->
+  <section class="section news" id="news" aria-labelledby="news-title">
+    <div class="wrap">
+      <h2 class="h-section" id="news-title" data-reveal>Что нового.</h2>
+      <p class="sub" data-reveal>Версия 1.2.19. Почти всё — по отзывам тестировщиков.</p>
+      <ul data-stagger>
+        <li data-reveal><b>Напоминания в любое время</b><span>Часы и минуты вписываются вручную, например 08:30.</span></li>
+        <li data-reveal><b>Одно уведомление вместо пачки</b><span>Если в один день несколько списаний, приходит одно со списком и общей суммой.</span></li>
+        <li data-reveal><b>Сообщить об ошибке из приложения</b><span>Пишете, что не так, и сообщение сразу приходит разработчику.</span></li>
+        <li data-reveal><b>Цена в вашей валюте</b><span>Если подписка в долларах или евро, в форме сразу видно, сколько это в рублях или леях.</span></li>
+        <li data-reveal><b>Защита от случайного «каждый день»</b><span>Если выбрать списание чаще раза в неделю, приложение переспросит.</span></li>
+        <li data-reveal><b>Поиск по цене</b><span>Наберите «399», и найдутся все подписки с такой ценой.</span></li>
+      </ul>
+    </div>
+  </section>
+
   <!-- ============ Thanks to testers ============ -->
   <section class="section alt thanks" id="testers" aria-labelledby="testers-title">
     <div class="wrap">
@@ -492,7 +518,7 @@
           <span>Нашёл сломанные ссылки, предложил компактные подсказки названий, одно уведомление вместо пачки и пояснение, откуда берутся курсы валют.</span>
         </li>
       </ul>
-      <p class="join" data-reveal>Хотите помочь? <a href="https://github.com/howknowme/Subly/issues">Напишите, что улучшить</a>.</p>
+      <p class="join" data-reveal>Нашли ошибку? Напишите прямо из приложения: «Настройки → Сообщить об ошибке». Или <a href="https://github.com/howknowme/Subly/issues">на GitHub</a>.</p>
     </div>
   </section>
 
