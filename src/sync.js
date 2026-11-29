@@ -37,7 +37,7 @@ const Sync = (() => {
     if (changedLocal) refreshView();
     return merged;
   }
-  function persist() { const json = JSON.stringify(D); try { if (window.desktop) window.desktop.save(json); else { localStorage.setItem(KEY, json); if (window.mobile) window.mobile.mirror(json); } } catch (e) {} }
+  function persist() { Store.save(JSON.stringify(D)); }
   let pendingRefresh = false;
   function refreshView() {
     const editing = !$('#modal').classList.contains('hidden') || state.editing || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));

@@ -82,6 +82,7 @@ tr:hover td { background: var(--accent-2); }
 .groups div { background: var(--accent-2); border-radius: 10px; padding: 12px; }
 .stage { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 10px; }
 .print-area { display: none; }
+.save-problem { position: fixed; top: 0; left: 0; right: 0; z-index: 70; background: var(--bad); color: #fff; font-weight: 600; padding: 10px max(16px, env(safe-area-inset-left, 0px)); padding-top: calc(10px + env(safe-area-inset-top, 0px)); cursor: pointer; text-align: center; }
 .sync-status { font-size: 12px; padding: 8px 12px; margin: 10px 0 0; border-radius: 8px; background: rgba(255,255,255,.07); cursor: pointer; }
 .sync-status:empty { display: none; }
 .pair-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 14px 0; }

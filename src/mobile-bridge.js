@@ -9,21 +9,9 @@
   const App = Cap.registerPlugin('App');
   const Printer = Cap.registerPlugin('CatedraPrint');
   const DATA_FILE = 'catedra-date.json';
-  const KEY = 'catedra-date';
 
-  // Datele stau în localStorage; o copie se scrie și în memoria internă a aplicației.
-  // Dacă sistemul golește localStorage, datele se recuperează automat din fișier.
-  window.desktopReady = (async () => {
-    let has = false;
-    try { has = !!localStorage.getItem(KEY); } catch (e) {}
-    if (!has) {
-      try {
-        const r = await Filesystem.readFile({ path: DATA_FILE, directory: 'DATA', encoding: 'utf8' });
-        if (r && r.data) localStorage.setItem(KEY, r.data);
-      } catch (e) { /* prima pornire */ }
-    }
-  })();
-
+  // Datele principale stau în IndexedDB (store.js). O copie se scrie și în memoria internă a aplicației;
+  // dacă sistemul golește datele WebView-ului, store.js le recuperează de aici (readMirror).
   let mirrorTimer = null, lastJson = null;
   const writeMirror = () => { if (lastJson != null) Filesystem.writeFile({ path: DATA_FILE, data: lastJson, directory: 'DATA', encoding: 'utf8' }).catch(() => {}); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(mirrorTimer); writeMirror(); } });
@@ -33,6 +21,9 @@
     h1,h2,h3{margin:6px 0}.page-break{page-break-after:always}`;
 
   window.mobile = {
+    async readMirror() {
+      try { const r = await Filesystem.readFile({ path: DATA_FILE, directory: 'DATA', encoding: 'utf8' }); return r && r.data; } catch (e) { return null; }
+    },
     mirror(json) { lastJson = json; clearTimeout(mirrorTimer); mirrorTimer = setTimeout(writeMirror, 1500); },
     async print(html) {
       const doc = `<!doctype html><html lang="ro"><head><meta charset="utf-8"><style>${PRINT_CSS}</style></head><body>${html}</body></html>`;

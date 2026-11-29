@@ -1,26 +1,20 @@
 'use strict';
 /* Catedra – asistentul profesorului. Toate datele sunt stocate local, pe calculator. */
 
-// ---------- Stocare ----------
-const KEY = 'catedra-date';
-const blank = () => ({
-  version: 1,
-  settings: { teacher: '', school: '', year: '2025-2026', sem: 1, absLimit: 10, periods: 7, startTime: '08:00', lessonMin: 50, breakMin: 10 },
-  classes: [], grades: [], absences: [], timetable: {}, plans: [], lessons: [], questions: []
-});
-function loadData() {
-  let raw = null;
-  try { raw = window.desktop ? window.desktop.load() : localStorage.getItem(KEY); } catch { raw = null; }
-  if (!raw) return blank();
-  try { const d = JSON.parse(raw); const b = blank(); return { ...b, ...d, settings: { ...b.settings, ...(d.settings || {}) } }; }
-  catch { return blank(); }
-}
+// ---------- Stocare (store.js: disc / IndexedDB, copii automate; schema.js: structură și migrări) ----------
+const blank = () => Schema.defaults();
 let D = blank();
 function save() {
   try { Sync.onSave(); } catch (e) { console.error(e); }
-  const json = JSON.stringify(D);
-  try { if (window.desktop) window.desktop.save(json); else { localStorage.setItem(KEY, json); if (window.mobile) window.mobile.mirror(json); } }
-  catch { toast('⚠️ Datele nu au putut fi salvate'); }
+  Store.save(JSON.stringify(D));
+}
+/** Înlocuiește toate datele (restaurare). Face întâi un instantaneu al datelor actuale. */
+async function replaceData(json, label) {
+  const d = Schema.migrate(JSON.parse(json)); // aruncă eroare dacă fișierul nu e bun
+  await Store.snapshot('inainte de ' + label);
+  D = { ...d, sync: D.sync };
+  Store.unblock();
+  save();
 }
 
 // ---------- Utilitare ----------
@@ -153,7 +147,8 @@ Views.clase = () => {
   $$('[data-edit]').forEach((b) => (b.onclick = () => classForm(cls(b.dataset.edit))));
   $$('[data-add]').forEach((b) => (b.onclick = () => studentsForm(cls(b.dataset.add))));
   $$('[data-del]').forEach((b) => (b.onclick = () => {
-    const c = cls(b.dataset.del); ask(`Ștergeți clasa ${c.name} împreună cu toate notele și absențele?`, () => {
+    const c = cls(b.dataset.del); ask(`Ștergeți clasa ${c.name} împreună cu toate notele și absențele? (Se face automat o copie de rezervă înainte.)`, async () => {
+    await Store.snapshot(`inainte de stergerea clasei ${c.name}`);
     D.classes = D.classes.filter((x) => x.id !== c.id); D.grades = D.grades.filter((x) => x.classId !== c.id); D.absences = D.absences.filter((x) => x.classId !== c.id);
     for (const k in D.timetable) if (D.timetable[k].classId === c.id) delete D.timetable[k];
     save(); Views.clase();
@@ -165,7 +160,7 @@ Views.clase = () => {
   }));
   $$('[data-ds]').forEach((b) => (b.onclick = () => {
     const [cid, sid] = b.dataset.ds.split('|'); const c = cls(cid); const s = c.students.find((x) => x.id === sid);
-    ask(`Ștergeți elevul ${s.name}?`, () => { c.students = c.students.filter((x) => x.id !== sid); D.grades = D.grades.filter((x) => x.studentId !== sid); D.absences = D.absences.filter((x) => x.studentId !== sid); save(); Views.clase(); });
+    ask(`Ștergeți elevul ${s.name} și toate notele lui? (Se face automat o copie de rezervă înainte.)`, async () => { await Store.snapshot(`inainte de stergerea elevului ${s.name}`); c.students = c.students.filter((x) => x.id !== sid); D.grades = D.grades.filter((x) => x.studentId !== sid); D.absences = D.absences.filter((x) => x.studentId !== sid); save(); Views.clase(); });
   }));
 };
 function classForm(c) {
@@ -595,16 +590,59 @@ Views.setari = () => {
   </div><button class="btn" id="sv">Salvează setările</button></div>
   <div class="card"><h2>Copie de rezervă</h2><div class="row"><button class="btn" id="bk">⬇ Salvează copia de rezervă</button><button class="btn ghost" id="rs">⬆ Restaurează din fișier</button><input type="file" id="rf" accept=".json" class="hidden"></div>
   <p class="muted">Copia de rezervă conține toate clasele, notele, absențele, orarul, planificările, proiectele și testele.</p></div>
+  <div class="card"><h2>Copii de rezervă automate</h2>
+    <p class="muted">Catedra face singură o copie în fiecare zi (se păstrează 14 zile) și una înaintea fiecărei operații riscante (ștergere, restaurare). Apăsați „Restaurează” pentru a reveni la una dintre ele.</p>
+    ${window.desktop ? `<div class="row"><button class="btn ghost sm" id="bdir">📂 Deschide dosarul cu copii</button></div>
+    <div class="row"><span>Copie suplimentară în cloud: <b id="xdir">…</b></span><span class="spacer"></span><button class="btn ghost sm" id="xset">Alege dosarul (Google Drive, OneDrive, Yandex Disk…)</button><button class="btn ghost sm hidden" id="xclr">Oprește</button></div>` : ''}
+    <div id="autobk" class="muted">Se încarcă…</div></div>
   <div class="card"><h2>Zonă periculoasă</h2><div class="row"><button class="btn ghost" data-demo>Încarcă date demonstrative</button><button class="btn danger" id="wipe">Șterge toate datele</button></div></div>
   <p class="muted">Catedra v1.0 · funcționează complet offline · datele nu părăsesc calculatorul.</p>`);
   $('#sv').onclick = () => { Object.assign(s, { teacher: $('#st').value.trim(), school: $('#ss').value.trim(), year: $('#sy').value.trim(), absLimit: Number($('#sa').value) || 10, periods: Number($('#sp').value) || 7, startTime: $('#sb').value || '08:00', lessonMin: Number($('#sl').value) || 50, breakMin: Number($('#sk').value) || 10 }); save(); toast('Setări salvate'); };
   $('#bk').onclick = () => download(`catedra_backup_${today()}.json`, JSON.stringify(D, null, 1), 'application/json');
-  const restore = (txt) => { try { const d = JSON.parse(txt); if (!d.classes) throw 0; ask('Datele actuale vor fi înlocuite. Continuați?', () => { D = { ...blank(), ...d, settings: { ...blank().settings, ...d.settings }, sync: D.sync }; save(); toast('Date restaurate'); go('acasa'); }); } catch { toast('Fișier invalid'); } };
+  const restore = (txt, label = 'restaurare din fisier') => {
+    try { Schema.migrate(JSON.parse(txt)); } catch (e) { return toast('Fișierul nu poate fi folosit: ' + (e instanceof SyntaxError ? 'nu este o copie Catedra validă' : e.message)); }
+    ask('Datele actuale vor fi înlocuite cu cele din copie. (Datele actuale se salvează automat într-o copie, ca să puteți reveni.) Continuați?', async () => {
+      try { await replaceData(txt, label); toast('Date restaurate'); go('acasa'); } catch (e) { toast('Restaurarea a eșuat: ' + e.message); }
+    });
+  };
+  renderAutoBackups(restore);
   $('#rs').onclick = async () => { if (window.desktop) { const t = await window.desktop.importFile(); t && restore(t); } else $('#rf').click(); };
   $('#rf').onchange = (e) => { const f = e.target.files[0]; if (f) f.text().then(restore); };
-  $('#wipe').onclick = () => ask('Sigur ștergeți TOATE datele? Acțiunea nu poate fi anulată – faceți întâi o copie de rezervă!', () => { D = { ...blank(), sync: D.sync }; save(); go('acasa'); }, 'Da, șterge tot');
+  $('#wipe').onclick = () => ask('Sigur ștergeți TOATE datele? Se face automat o copie înainte, din care le puteți recupera (Setări → Copii de rezervă automate).', async () => { await Store.snapshot('inainte de stergerea tuturor datelor'); D = { ...blank(), sync: D.sync }; save(); go('acasa'); }, 'Da, șterge tot');
+  if (window.desktop) {
+    $('#bdir').onclick = () => window.desktop.openBackupDir();
+    const showX = (d) => { $('#xdir').textContent = d || 'neconfigurată'; $('#xclr').classList.toggle('hidden', !d); };
+    window.desktop.extraDir('get').then(showX);
+    $('#xset').onclick = async () => showX(await window.desktop.extraDir('choose'));
+    $('#xclr').onclick = async () => showX(await window.desktop.extraDir('clear'));
+  }
 };
 
+async function renderAutoBackups(restore) {
+  const box = $('#autobk'); if (!box) return;
+  let list = [];
+  try { list = await Store.listBackups(); } catch (e) { box.textContent = 'Lista copiilor nu poate fi citită: ' + e.message; return; }
+  if (!$('#autobk')) return; // utilizatorul a plecat din pagină
+  box.innerHTML = list.length ? `<table><tr><th>Copie</th><th>Mărime</th><th></th></tr>${list.slice(0, 20).map((b) => `<tr><td>${esc(b.label)}</td><td>${Math.max(1, Math.round(b.size / 1024))} KB</td><td style="text-align:right"><button class="btn sm ghost" data-rb="${esc(b.name)}">Restaurează</button></td></tr>`).join('')}</table>` : 'Încă nu există copii automate – prima se face la următoarea salvare.';
+  $$('[data-rb]', box).forEach((btn) => (btn.onclick = async () => {
+    try { restore(await Store.readBackup(btn.dataset.rb), 'restaurare din copia automata'); } catch (e) { toast('Copia nu poate fi citită: ' + e.message); }
+  }));
+}
+
+/** Ecran afișat când datele nu pot fi deschise. Nu se salvează nimic până nu alege utilizatorul. */
+function recoveryScreen(problem) {
+  V(`<h1>Datele nu au putut fi deschise</h1>
+    <div class="alert bad">${esc(problem)}</div>
+    <p>Nu s-a șters nimic. Fișierul cu probleme a fost păstrat deoparte, iar salvarea este oprită până alegeți una dintre variante:</p>
+    <div class="card"><h2>1. Reveniți la o copie automată</h2><div id="autobk" class="muted">Se încarcă…</div></div>
+    <div class="card"><h2>2. Restaurați dintr-un fișier de copie</h2><button class="btn" id="rs">⬆ Alege fișierul</button><input type="file" id="rf" accept=".json" class="hidden"></div>
+    <div class="card"><h2>3. Începeți cu date goale</h2><p class="muted">Folosiți doar dacă nu aveți nicio copie.</p><button class="btn danger" id="fresh">Începe de la zero</button></div>`);
+  const restore = (txt) => { try { D = { ...Schema.migrate(JSON.parse(txt)), sync: D.sync }; } catch (e) { return toast('Fișierul nu poate fi folosit: ' + e.message); } Store.unblock(); save(); start(); toast('Date restaurate'); };
+  renderAutoBackups(restore);
+  $('#rs').onclick = async () => { if (window.desktop) { const t = await window.desktop.importFile(); t && restore(t); } else $('#rf').click(); };
+  $('#rf').onchange = (e) => { const f = e.target.files[0]; if (f) f.text().then(restore); };
+  $('#fresh').onclick = () => ask('Începeți cu date goale? Fișierul vechi rămâne păstrat deoparte.', () => { D = blank(); Store.unblock(); save(); start(); }, 'Da, încep de la zero');
+}
 
 // ---------- Sincronizare Wi‑Fi ----------
 Views.sync = async () => {
@@ -674,4 +712,19 @@ window.loadDemo = (force) => {
   save(); toast('Date demonstrative încărcate'); go('acasa');
 };
 
-(async () => { try { if (window.desktopReady) await window.desktopReady; } catch {} D = loadData(); try { await Sync.init(); } catch (e) { console.error(e); } go('acasa'); })();
+// ---------- Pornire ----------
+let started = false;
+async function start() {
+  if (!started) { started = true; try { await Sync.init(); } catch (e) { console.error(e); } }
+  go('acasa');
+}
+(async function boot() {
+  let res;
+  try { res = await Store.load(); } catch (e) { res = { json: null, recoveredFrom: null, hadCorrupt: true }; }
+  let problem = null;
+  if (res.json) { try { D = Schema.migrate(JSON.parse(res.json)); } catch (e) { problem = e.message; } }
+  else if (res.hadCorrupt) problem = 'Fișierul cu date este deteriorat și nu s-a găsit nicio copie validă.';
+  if (problem) { Store.block('Salvarea este oprită: ' + problem); recoveryScreen(problem); return; }
+  await start();
+  if (res.recoveredFrom) openModal(`<h2>Datele au fost recuperate</h2><p>Fișierul principal era deteriorat sau lipsea, așa că Catedra a deschis automat ultima copie bună: <b>${esc(res.recoveredFrom)}</b>.</p><p class="muted">Verificați ultimele note introduse – modificările făcute după acea copie pot lipsi.</p><div class="row"><span class="spacer"></span><button class="btn" data-close>Am înțeles</button></div>`);
+})();

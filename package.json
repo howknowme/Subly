@@ -33,6 +33,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "file-store.js",
       "src/**/*",
       "build/icon.png"
     ],

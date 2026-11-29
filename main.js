@@ -1,24 +1,45 @@
-const { app, BrowserWindow, ipcMain, Menu, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
 const os = require('os');
 const SyncCore = require('./src/sync-core.js');
 
-const dataFile = () => path.join(app.getPath('userData'), 'catedra-date.json');
+const { FileStore } = require('./file-store.js');
 
+// ---------- Stocare sigură pe disc ----------
+let store = null;
+const configFile = () => path.join(app.getPath('userData'), 'catedra-config.json');
+const readConfig = () => { try { return JSON.parse(fs.readFileSync(configFile(), 'utf8')); } catch { return {}; } };
+const writeConfig = (c) => fs.writeFileSync(configFile(), JSON.stringify(c, null, 1));
+function getStore() {
+  if (!store) { store = new FileStore(app.getPath('userData')); store.setExtraDir(readConfig().extraDir || null); }
+  return store;
+}
 ipcMain.on('store:load', (e) => {
-  try { e.returnValue = fs.existsSync(dataFile()) ? fs.readFileSync(dataFile(), 'utf8') : null; }
-  catch { e.returnValue = null; }
+  try { e.returnValue = getStore().load(); }
+  catch (err) { e.returnValue = { json: null, recoveredFrom: null, hadCorrupt: true, error: err.message }; }
 });
 ipcMain.on('store:save', (e, json) => {
-  try {
-    const f = dataFile();
-    if (fs.existsSync(f)) fs.copyFileSync(f, f + '.bak');
-    fs.writeFileSync(f, json, 'utf8');
-    e.returnValue = true;
-  } catch { e.returnValue = false; }
+  try { getStore().save(json); e.returnValue = { ok: true, extraError: getStore().extraError || null }; }
+  catch (err) { e.returnValue = { ok: false, error: err.code === 'ENOSPC' ? 'discul este plin' : err.message }; }
 });
+ipcMain.on('store:snapshot', (e, label) => { try { e.returnValue = getStore().snapshot(label); } catch { e.returnValue = null; } });
+ipcMain.on('store:backups', (e) => { try { e.returnValue = getStore().listBackups(); } catch { e.returnValue = []; } });
+ipcMain.handle('store:readBackup', (_e, name) => getStore().readBackup(name));
+ipcMain.handle('store:openBackupDir', () => shell.openPath(getStore().backupDir));
+ipcMain.handle('store:extraDir', async (_e, action) => {
+  const c = readConfig();
+  if (action === 'choose') {
+    const r = await dialog.showOpenDialog(mainWin, { title: 'Alegeți dosarul sincronizat cu cloud-ul (Google Drive, OneDrive, Yandex Disk...)', properties: ['openDirectory', 'createDirectory'] });
+    if (r.canceled || !r.filePaths[0]) return c.extraDir || null;
+    c.extraDir = path.join(r.filePaths[0], 'Catedra - copii de rezerva');
+  } else if (action === 'clear') delete c.extraDir;
+  writeConfig(c);
+  getStore().setExtraDir(c.extraDir || null);
+  return c.extraDir || null;
+});
+
 ipcMain.handle('file:export', async (_e, { name, content }) => {
   const { canceled, filePath } = await dialog.showSaveDialog({ defaultPath: name });
   if (canceled || !filePath) return false;
@@ -106,6 +127,12 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
 }
 
-app.whenReady().then(createWindow);
+// O singură copie a aplicației: a doua pornire aduce fereastra existentă în față
+// (două copii ar suprascrie una datele celeilalte).
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', () => { if (mainWin) { if (mainWin.isMinimized()) mainWin.restore(); mainWin.focus(); } });
+  app.whenReady().then(createWindow);
+}
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
