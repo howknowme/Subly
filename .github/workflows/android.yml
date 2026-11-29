@@ -41,6 +41,18 @@ jobs:
           npm ci
           npm test
 
+      - name: Telegram bot for bug reports (only if the secrets are set)
+        env:
+          TG_TOKEN: ${{ secrets.SUBLY_TG_TOKEN }}
+          TG_CHAT: ${{ secrets.SUBLY_TG_CHAT }}
+        run: |
+          if [ -n "$TG_TOKEN" ] && [ -n "$TG_CHAT" ]; then
+            node -e 'require("fs").writeFileSync("js/bug-config.js", "export default " + JSON.stringify({ tgToken: process.env.TG_TOKEN, tgChat: process.env.TG_CHAT }) + ";\n")'
+            echo "Bug reports go to the Telegram bot"
+          else
+            echo "No Telegram secrets: the bug button opens GitHub"
+          fi
+
       - name: Copy the web app into the Android project
         run: npm run android:sync
 
